@@ -2,16 +2,17 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/themes/app_colors.dart';
 import '../../../shared/widgets/anatomical_bone_renderer.dart';
 import '../domain/anatomical_diagram_models.dart';
 
 /// Shared vendor-neutral clinical illustration palette.
 class _DiagramPalette {
-  static const Color meshLine = Color(0xFF475569);
-  static const Color activeForest = Color(0xFF205641);
-  static const Color activeMintDark = Color(0xFF2BD9A8);
-  static const Color landmarkDot = Color(0xFF172821);
-  static const Color bracketLine = Color(0xFF203A31);
+  static const Color meshLine = Color(0xFF64748B);
+  static const Color activeForest = AppColors.primaryLight;
+  static const Color activeMintDark = AppColors.primaryDark;
+  static const Color landmarkDot = AppColors.lightTextPrimary;
+  static const Color bracketLine = Color(0xFF334155);
 }
 
 /// High-detail anatomical horizontal wireframe + sculpted osteological
@@ -82,7 +83,7 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
     final Color accentColor =
         isDark ? _DiagramPalette.activeMintDark : _DiagramPalette.activeForest;
     final Color stemBase =
-        isDark ? const Color(0xFF9EB5A8) : _DiagramPalette.bracketLine;
+        isDark ? const Color(0xFF94A3B8) : _DiagramPalette.bracketLine;
     final Color idleRing =
         isDark
             ? Colors.white.withValues(alpha: 0.32)
@@ -758,7 +759,7 @@ class AnatomicalLongitudinalPainter extends CustomPainter {
             ? accentColor
             : filled
             ? accentColor.withValues(alpha: 0.85)
-            : (isDark ? const Color(0xFFD5E2DA) : _DiagramPalette.bracketLine);
+            : (isDark ? const Color(0xFFCBD5E1) : _DiagramPalette.bracketLine);
     final Paint bp =
         Paint()
           ..color = c
@@ -787,8 +788,8 @@ class AnatomicalLongitudinalPainter extends CustomPainter {
                       ? _DiagramPalette.activeMintDark
                       : _DiagramPalette.activeForest)
                   : (isDark
-                      ? const Color(0xFF9EB5A8)
-                      : const Color(0xFF47584F)),
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF475569)),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -896,12 +897,12 @@ class AnatomicalLongitudinalPainter extends CustomPainter {
     // Subtle orthosis coverage band highlighting device span on affected limb
     if (family.isOrthotic) {
       final Color bandFill = (isDark
-              ? const Color(0xFF2BD9A8)
-              : const Color(0xFF205641))
+              ? AppColors.primaryDark
+              : AppColors.primaryLight)
           .withValues(alpha: 0.14);
       final Color bandStroke = (isDark
-              ? const Color(0xFF2BD9A8)
-              : const Color(0xFF205641))
+              ? AppColors.primaryDark
+              : AppColors.primaryLight)
           .withValues(alpha: 0.65);
       final (double bandTop, double bandBot) = switch (family) {
         DiagramFamily.afoOrthotic => (kneeY + 12, floorY + 2),

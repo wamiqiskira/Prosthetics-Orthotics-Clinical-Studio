@@ -458,9 +458,9 @@ class _MeasurementSessionScreenState
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: AppColors.statusWarning.withValues(
-                            alpha: 0.08,
-                          ),
+                          color: AppColors.warningFor(
+                            theme.brightness,
+                          ).withValues(alpha: 0.10),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Text(
@@ -710,15 +710,15 @@ class _MeasurementSessionScreenState
                             Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: AppColors.statusWarning.withValues(
-                                  alpha: 0.1,
-                                ),
+                                color: AppColors.warningFor(
+                                  theme.brightness,
+                                ).withValues(alpha: 0.10),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 'Outside typical example range ($softMin–$softMax ${field.canonicalUnit}). Verify entry.',
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: AppColors.statusWarning,
+                                  color: AppColors.warningFor(theme.brightness),
                                 ),
                               ),
                             ),

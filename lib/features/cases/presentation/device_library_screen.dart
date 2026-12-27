@@ -210,10 +210,12 @@ class _DeviceLibraryScreenState extends ConsumerState<DeviceLibraryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   ClinicalCard(
-                    backgroundColor: AppColors.statusInfo.withValues(
-                      alpha: 0.06,
-                    ),
-                    borderColor: AppColors.statusInfo.withValues(alpha: 0.3),
+                    backgroundColor: AppColors.infoFor(
+                      theme.brightness,
+                    ).withValues(alpha: 0.08),
+                    borderColor: AppColors.infoFor(
+                      theme.brightness,
+                    ).withValues(alpha: 0.30),
                     child: const Text(
                       'Existing patient cases preserve their original device '
                       'snapshot even if a category or device is later edited '

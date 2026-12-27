@@ -58,7 +58,13 @@ class _PatientProfileScreenState extends ConsumerState<PatientProfileScreen> {
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.statusDanger,
+                backgroundColor: AppColors.dangerFor(
+                  Theme.of(context).brightness,
+                ),
+                foregroundColor:
+                    Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF26080A)
+                        : Colors.white,
               ),
               onPressed: () => Navigator.of(context).pop(true),
               child: const Text('Archive'),
@@ -171,7 +177,7 @@ class _PatientProfileScreenState extends ConsumerState<PatientProfileScreen> {
                     }
                   },
                   itemBuilder:
-                      (BuildContext context) => const <PopupMenuEntry<String>>[
+                      (BuildContext context) => <PopupMenuEntry<String>>[
                         PopupMenuItem<String>(
                           value: 'archive',
                           child: Row(
@@ -179,10 +185,12 @@ class _PatientProfileScreenState extends ConsumerState<PatientProfileScreen> {
                               Icon(
                                 Icons.archive_outlined,
                                 size: 18,
-                                color: AppColors.statusDanger,
+                                color: AppColors.dangerFor(
+                                  Theme.of(context).brightness,
+                                ),
                               ),
-                              SizedBox(width: 8),
-                              Text('Archive patient'),
+                              const SizedBox(width: 8),
+                              const Text('Archive patient'),
                             ],
                           ),
                         ),
@@ -308,26 +316,30 @@ class _PatientHeaderBanner extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: AppColors.statusDanger.withValues(alpha: 0.08),
+              color: AppColors.dangerFor(
+                theme.brightness,
+              ).withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: AppColors.statusDanger.withValues(alpha: 0.35),
+                color: AppColors.dangerFor(
+                  theme.brightness,
+                ).withValues(alpha: 0.38),
               ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Icon(
+                Icon(
                   Icons.warning_amber_rounded,
                   size: 16,
-                  color: AppColors.statusDanger,
+                  color: AppColors.dangerFor(theme.brightness),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Allergies / sensitivities: ${patient.allergies!.trim()}',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.statusDanger,
+                      color: AppColors.dangerFor(theme.brightness),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -934,7 +946,9 @@ class _ActivityLogTab extends ConsumerWidget {
                             size: 18,
                             color:
                                 log.action == 'archive'
-                                    ? AppColors.statusDanger
+                                    ? AppColors.dangerFor(
+                                      Theme.of(context).brightness,
+                                    )
                                     : Theme.of(context).colorScheme.primary,
                           ),
                           const SizedBox(width: 12),

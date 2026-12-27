@@ -1,6 +1,6 @@
 # Development Status — P&O Clinical Studio
 
-_Last updated: 2026-12-27 (**`v1.5.0-beta.1` — Custom Job Numbers, Intact Orthotic Models, Transverse Spine & Scoliosis, Upper Limb Overhaul**)_
+_Last updated: 2026-12-27 (**`v1.5.0-beta.2` — v1+v2+v3 APK Signing Compatibility & Clinical Color Scheme Revamp**)_
 
 ## Completed Phases & Milestones
 - **Phase 0–13 (`v1.0.0-rc.1`, `49ca577`):** Full 39-table Drift SQLite + PostgreSQL DDL/RLS/Storage/RPC backend, Patient Management, Cases & Device Library (11 categories, 91 devices), Measurement Engine & 25 `DRAFT` templates, Clinical Docs, Photography & 11-tool Vector Annotation, 3D Anatomy Studio, Auth, 9-step Sync Engine, AI Voice Assistant, Fabrication & Fitting (6 tabs), Offline PDF Reports (13 templates).
@@ -33,13 +33,18 @@ _Last updated: 2026-12-27 (**`v1.5.0-beta.1` — Custom Job Numbers, Intact Orth
   - Added `TransverseSpinalDiagramPainter` (4 axial levels + AP/ML/Circ + derotation vectors), coronal Cobb-angle spine curve, scoliosis parameters (`deg`/`score` lossless storage), overhauled 2D/3D upper limb & spine models, and `AnatomyCameraPreset.transverse` with auto model selection.
   - Added `scripts/export_patients_csv.ps1` and gitignored `exports/` + `patients_export_*.csv`.
 
-## Final Verification Results (`v1.5.0-beta.1`)
+- **APK v1+v2+v3 Signing & Clinical Color Scheme Revamp (`v1.5.0-beta.2`):**
+  - Enabled `enableV1Signing = true`, `enableV2Signing = true`, and `enableV3Signing = true` on `signingConfigs.release` (same `upload` keystore) — verified `v1=true` (`--min-sdk-version 21`), `v2=true`, `v3=true`, and `zipalign` clean.
+  - Upgraded `AppColors` / `AppTheme` to **Crisp Alabaster & Surgical Teal (light)** / **Obsidian Slate & Luminous Teal (dark)**, added AA-contrast brightness-aware semantic helpers (`successFor`/`warningFor`/`dangerFor`/`infoFor`), migrated all 20 screens/widgets, harmonized 2D/3D anatomical diagrams + pill inputs + loopback HTML card, and added `test/theme/app_colors_contrast_test.dart`.
+
+## Final Verification Results (`v1.5.0-beta.2`)
 | Check | Result |
 | --- | --- |
 | Secret scan (`lib/` & `android/app/src/`, zero client IDs/secrets) | **PASS** — `0` hardcoded secrets/keys |
 | `flutter analyze` | **PASS** — `No issues found!` |
-| `flutter test --timeout 30s -r expanded` | **PASS** — **`93 passed, 0 failed`** |
-| `apksigner.bat verify --print-certs` | **PASS** — `upload` keystore (`c917dcd7...f86`) |
-| `flutter build apk --release` (signed cloud + native Google) | **PASS** — **`72.63 MB`** (`76,160,301` bytes) |
-| Signed Cloud APK SHA-256 | `d8ef85ae92f4801102dbf3e001a1096b080e8ccf99e6ff58a647cbb0611bbdf6` |
+| `flutter test --timeout 30s -r expanded` | **PASS** — **`96 passed, 0 failed`** |
+| `zipalign -c -v 4` | **PASS** — `Verification successful` |
+| `apksigner.bat verify --verbose --min-sdk-version 21` | **PASS** — **`v1=true, v2=true, v3=true`** (`c917dcd7...f86`) |
+| `flutter build apk --release` (signed cloud + native Google) | **PASS** — **`72.66 MB`** (`76,186,739` bytes) |
+| Signed Cloud APK SHA-256 | `417a94298222dc24878c211b7197a82eadb720f774e560c56cce423a3c5471e3` |
 | Signing Cert SHA-256 (public) | `c917dcd7579f59e73a7ea03b327ce67d8325d2f08b7d4652c7dc80a42f748f86` |

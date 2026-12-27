@@ -111,22 +111,22 @@ class PatientListCard extends StatelessWidget {
                               : theme.colorScheme.onSurfaceVariant,
                     ),
                     if (item.hasAllergies)
-                      const _StatusTag(
+                      _StatusTag(
                         icon: Icons.warning_amber_rounded,
                         label: 'Allergies noted',
-                        color: AppColors.statusDanger,
+                        color: AppColors.dangerFor(theme.brightness),
                       ),
                     if (!item.hasDataConsent)
-                      const _StatusTag(
+                      _StatusTag(
                         icon: Icons.privacy_tip_outlined,
                         label: 'Consent pending',
-                        color: AppColors.statusWarning,
+                        color: AppColors.warningFor(theme.brightness),
                       ),
                     if (item.isIncomplete)
-                      const _StatusTag(
+                      _StatusTag(
                         icon: Icons.edit_note_rounded,
                         label: 'Incomplete',
-                        color: AppColors.statusInfo,
+                        color: AppColors.infoFor(theme.brightness),
                       ),
                   ],
                 ),

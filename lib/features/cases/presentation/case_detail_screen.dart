@@ -258,7 +258,7 @@ class CaseDetailScreen extends ConsumerWidget {
                           isCurrent
                               ? theme.colorScheme.primary
                               : isPast
-                              ? AppColors.statusSuccess
+                              ? AppColors.successFor(theme.brightness)
                               : theme.colorScheme.onSurfaceVariant;
                       return Container(
                         padding: const EdgeInsets.symmetric(
@@ -270,9 +270,9 @@ class CaseDetailScreen extends ConsumerWidget {
                               isCurrent
                                   ? theme.colorScheme.primaryContainer
                                   : isPast
-                                  ? AppColors.statusSuccess.withValues(
-                                    alpha: 0.1,
-                                  )
+                                  ? AppColors.successFor(
+                                    theme.brightness,
+                                  ).withValues(alpha: 0.10)
                                   : theme.colorScheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(

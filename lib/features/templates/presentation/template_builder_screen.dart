@@ -363,11 +363,12 @@ class _TemplateBuilderScreenState extends ConsumerState<TemplateBuilderScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             ClinicalCard(
-                              borderColor: AppColors.statusWarning.withValues(
-                                alpha: 0.4,
-                              ),
-                              backgroundColor: AppColors.statusWarning
-                                  .withValues(alpha: 0.06),
+                              borderColor: AppColors.warningFor(
+                                theme.brightness,
+                              ).withValues(alpha: 0.40),
+                              backgroundColor: AppColors.warningFor(
+                                theme.brightness,
+                              ).withValues(alpha: 0.08),
                               padding: const EdgeInsets.all(12),
                               child: Text(
                                 widget.isEditing

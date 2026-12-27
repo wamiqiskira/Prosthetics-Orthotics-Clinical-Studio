@@ -202,19 +202,21 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.statusWarning.withValues(alpha: 0.1),
+                        color: AppColors.warningFor(
+                          theme.brightness,
+                        ).withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: AppColors.statusWarning.withValues(
-                            alpha: 0.35,
-                          ),
+                          color: AppColors.warningFor(
+                            theme.brightness,
+                          ).withValues(alpha: 0.35),
                         ),
                       ),
                       child: Row(
                         children: <Widget>[
-                          const Icon(
+                          Icon(
                             Icons.privacy_tip_outlined,
-                            color: AppColors.statusWarning,
+                            color: AppColors.warningFor(theme.brightness),
                             size: 20,
                           ),
                           const SizedBox(width: 10),
@@ -223,7 +225,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                               'Photography consent has not been recorded for '
                               'this patient. Obtain consent before clinical photography.',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: AppColors.statusWarning,
+                                color: AppColors.warningFor(theme.brightness),
                                 fontWeight: FontWeight.w600,
                               ),
                             ),

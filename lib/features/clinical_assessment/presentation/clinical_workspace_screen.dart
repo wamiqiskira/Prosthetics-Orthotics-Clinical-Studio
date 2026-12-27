@@ -277,9 +277,11 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
                                 ),
                                 trailing:
                                     h.approvedAt != null
-                                        ? const Icon(
+                                        ? Icon(
                                           Icons.verified_outlined,
-                                          color: AppColors.statusSuccess,
+                                          color: AppColors.successFor(
+                                            Theme.of(context).brightness,
+                                          ),
                                         )
                                         : const Icon(Icons.edit_outlined),
                               ),

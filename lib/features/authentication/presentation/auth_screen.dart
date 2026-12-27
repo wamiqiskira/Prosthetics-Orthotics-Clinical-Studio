@@ -132,20 +132,22 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           margin: const EdgeInsets.only(bottom: 16),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.statusInfo.withValues(alpha: 0.1),
+                            color: AppColors.infoFor(
+                              theme.brightness,
+                            ).withValues(alpha: 0.10),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: AppColors.statusInfo.withValues(
-                                alpha: 0.35,
-                              ),
+                              color: AppColors.infoFor(
+                                theme.brightness,
+                              ).withValues(alpha: 0.35),
                             ),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              const Icon(
+                              Icon(
                                 Icons.cloud_off_rounded,
-                                color: AppColors.statusInfo,
+                                color: AppColors.infoFor(theme.brightness),
                                 size: 20,
                               ),
                               const SizedBox(width: 10),
@@ -156,7 +158,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                   'SUPABASE_ANON_KEY=... to enable cloud sign-in, '
                                   'RLS multi-device sync, and AI gateway.',
                                   style: theme.textTheme.bodySmall?.copyWith(
-                                    color: AppColors.statusInfo,
+                                    color: AppColors.infoFor(theme.brightness),
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -457,6 +459,7 @@ class _PermRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Brightness brightness = Theme.of(context).brightness;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -464,7 +467,10 @@ class _PermRow extends StatelessWidget {
           Icon(
             allowed ? Icons.check_circle_outline : Icons.block_rounded,
             size: 18,
-            color: allowed ? AppColors.statusSuccess : AppColors.statusDanger,
+            color:
+                allowed
+                    ? AppColors.successFor(brightness)
+                    : AppColors.dangerFor(brightness),
           ),
           const SizedBox(width: 8),
           Expanded(child: Text(label)),

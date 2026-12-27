@@ -2,6 +2,16 @@
 
 All notable changes to P&O Clinical Studio are documented in this file.
 
+## [1.5.0-beta.2] — 2026-12-27
+
+### Fixed & Improved (APK v1+v2+v3 Signing Compatibility & Clinical Color Scheme Revamp)
+- **Full APK Signature Scheme Compatibility (`android/app/build.gradle.kts`):** Explicitly enabled **`enableV1Signing = true`**, **`enableV2Signing = true`**, and **`enableV3Signing = true`** on the release signing config (same `upload` keystore cert SHA-256 `c917dcd7579f59e73a7ea03b327ce67d8325d2f08b7d4652c7dc80a42f748f86`) so strict OEM installers and JAR-based scanners verify **v1 (`META-INF/CERT.RSA`) + v2 + v3** simultaneously, preventing `INSTALL_PARSE_FAILED_NO_CERTIFICATES` errors.
+- **Refined Clinical Color Scheme (`app_colors.dart`, `app_theme.dart`):** Replaced the muted beige/dark pine-green palette with **Crisp Alabaster & Deep Surgical Teal** (light mode: `#F6F8FA` / `#FFFFFF` / `#0D6E6E` / `#1E5F8A`) and **Obsidian Slate & Luminous Surgical Teal** (dark mode: `#0B1118` / `#131C26` / `#1C2836` / `#2DD4BF` / `#60A5FA`), with brightness-aware Material 3 `ColorScheme` (`errorContainer`, `surfaceContainer*`) and `inputDecorationTheme` fills.
+- **High-Contrast Adaptive Semantic Colors Across All Screens:** Added `AppColors.successFor(brightness)`, `warningFor(brightness)`, `dangerFor(brightness)`, and `infoFor(brightness)` with dedicated dark-mode AA-contrast shades (`#34D399`, `#FBBF24`, `#F87171`, `#60A5FA`) and migrated every direct `AppColors.status*` call across 20 widgets/screens (including the AI consent warning banner, offline/sync pills, allergy warnings, case statuses, and templates).
+- **Harmonized Anatomical Diagrams & 3D Viewer (`interactive_measurement_diagrams.dart`, `anatomical_diagram_painter.dart`, `anatomical_bone_renderer.dart`, `anatomy_3d_painter.dart`, `oauth_loopback_server.dart`):** Replaced hardcoded pill colors (`#1E293B`/`#E2E8F0`) with theme tokens, upgraded dark-mode soft-tissue gradients to cool clinical slate so warm ivory bones read crisply, aligned 3D/transverse axis accents to surgical teal, and updated the loopback OAuth confirmation page palette.
+- **WCAG AA Contrast Verification (`test/theme/app_colors_contrast_test.dart`):** Added automated luminance/contrast ratio assertions (`>= 4.5:1`) for all light/dark text, primary controls, errors, and semantic states.
+- **Verification:** `SECRET_HITS=0`, `OTTOBOCK_LIB_TEST_HITS=0`, `flutter analyze` zero issues, **`96 passed, 0 failed`**, `zipalign` passed, `apksigner` verified **`v1=true`**, **`v2=true`**, **`v3=true`** (`--min-sdk-version 21`), Signed Cloud APK **`72.66 MB`** (`76,186,739` bytes, SHA-256 `417a94298222dc24878c211b7197a82eadb720f774e560c56cce423a3c5471e3`).
+
 ## [1.5.0-beta.1] — 2026-12-27
 
 ### Added & Redesigned (Clinician Feedback — Custom Job Numbers, Intact Orthotic Models, Transverse Spine & Scoliosis, Upper Limb Overhaul)

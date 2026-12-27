@@ -577,7 +577,7 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
                                 TextFormField(
                                   controller: _allergiesCtrl,
                                   maxLines: 2,
-                                  decoration: const InputDecoration(
+                                  decoration: InputDecoration(
                                     labelText:
                                         'Allergies & material sensitivities',
                                     hintText:
@@ -585,7 +585,9 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
                                     prefixIcon: Icon(
                                       Icons.warning_amber_rounded,
                                       size: 18,
-                                      color: AppColors.statusDanger,
+                                      color: AppColors.dangerFor(
+                                        Theme.of(context).brightness,
+                                      ),
                                     ),
                                   ),
                                 ),

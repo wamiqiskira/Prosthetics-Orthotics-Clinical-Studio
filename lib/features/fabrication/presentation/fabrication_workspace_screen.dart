@@ -766,8 +766,8 @@ class _FittingTabState extends ConsumerState<_FittingTab> {
                   : Icons.pending_outlined,
               color:
                   r.approvedAt != null
-                      ? AppColors.statusSuccess
-                      : AppColors.statusWarning,
+                      ? AppColors.successFor(Theme.of(context).brightness)
+                      : AppColors.warningFor(Theme.of(context).brightness),
             ),
             title: Text(
               'Comfort ${r.comfortScore ?? '—'}/10${r.approvedAt != null ? ' • Approved' : ''}',

@@ -524,7 +524,9 @@ class _AiInterviewScreenState extends ConsumerState<AiInterviewScreen>
                                       : Icons.account_circle_outlined,
                                   color:
                                       isSiwcReady
-                                          ? AppColors.statusSuccess
+                                          ? AppColors.successFor(
+                                            theme.brightness,
+                                          )
                                           : theme.colorScheme.primary,
                                 ),
                                 const SizedBox(width: 8),
@@ -655,14 +657,14 @@ class _AiInterviewScreenState extends ConsumerState<AiInterviewScreen>
                             margin: const EdgeInsets.only(bottom: 12),
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: AppColors.statusDanger.withValues(
-                                alpha: 0.08,
-                              ),
+                              color: AppColors.dangerFor(
+                                theme.brightness,
+                              ).withValues(alpha: 0.10),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: AppColors.statusDanger.withValues(
-                                  alpha: 0.35,
-                                ),
+                                color: AppColors.dangerFor(
+                                  theme.brightness,
+                                ).withValues(alpha: 0.38),
                               ),
                             ),
                             child: Text(
@@ -670,7 +672,7 @@ class _AiInterviewScreenState extends ConsumerState<AiInterviewScreen>
                               'Obtain explicit AI consent in the patient profile before '
                               'transmitting any audio or text to the cloud AI gateway.',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: AppColors.statusDanger,
+                                color: AppColors.dangerFor(theme.brightness),
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -760,7 +762,9 @@ class _AiInterviewScreenState extends ConsumerState<AiInterviewScreen>
                                         : Icons.mic_none_rounded,
                                     color:
                                         _isRecording && !_isPaused
-                                            ? AppColors.statusDanger
+                                            ? AppColors.dangerFor(
+                                              theme.brightness,
+                                            )
                                             : theme.colorScheme.primary,
                                   ),
                                   const SizedBox(width: 10),
@@ -1055,15 +1059,17 @@ class _AiInterviewScreenState extends ConsumerState<AiInterviewScreen>
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.statusWarning.withValues(
-                                    alpha: 0.14,
-                                  ),
+                                  color: AppColors.warningFor(
+                                    theme.brightness,
+                                  ).withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   'AI-GENERATED — PENDING CLINICIAN REVIEW',
                                   style: theme.textTheme.labelSmall?.copyWith(
-                                    color: AppColors.statusWarning,
+                                    color: AppColors.warningFor(
+                                      theme.brightness,
+                                    ),
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),

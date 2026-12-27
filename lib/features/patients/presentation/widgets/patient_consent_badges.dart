@@ -50,8 +50,11 @@ class _ConsentPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Brightness brightness = Theme.of(context).brightness;
     final Color color =
-        granted ? AppColors.statusSuccess : AppColors.statusWarning;
+        granted
+            ? AppColors.successFor(brightness)
+            : AppColors.warningFor(brightness);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(

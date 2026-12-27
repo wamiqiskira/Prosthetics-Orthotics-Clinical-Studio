@@ -21,12 +21,13 @@ class SyncStatusBadge extends ConsumerWidget {
     final int failed = summary.failedCount;
     final bool hasAttention = failed > 0 || summary.conflictCount > 0;
 
+    final ThemeData theme = Theme.of(context);
     final Color color =
         hasAttention
-            ? AppColors.statusDanger
+            ? AppColors.dangerFor(theme.brightness)
             : pending > 0
-            ? AppColors.statusWarning
-            : Theme.of(context).colorScheme.primary;
+            ? AppColors.warningFor(theme.brightness)
+            : theme.colorScheme.primary;
 
     final String label =
         failed > 0

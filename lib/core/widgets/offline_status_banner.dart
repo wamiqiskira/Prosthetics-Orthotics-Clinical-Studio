@@ -19,8 +19,11 @@ class OfflineStatusBanner extends ConsumerWidget {
         statusAsync.valueOrNull ?? ConnectivityStatus.offline;
     final bool isOnline = status == ConnectivityStatus.online;
 
+    final Brightness brightness = Theme.of(context).brightness;
     final Color accent =
-        isOnline ? AppColors.statusSuccess : AppColors.statusWarning;
+        isOnline
+            ? AppColors.successFor(brightness)
+            : AppColors.warningFor(brightness);
     final String label =
         isOnline
             ? (expanded ? 'Online — ready' : 'Online')

@@ -208,21 +208,21 @@ class _SyncCenterScreenState extends ConsumerState<SyncCenterScreen> {
                         Text(
                           'Pending: ${summary.pendingCount}',
                           style: theme.textTheme.titleSmall?.copyWith(
-                            color: AppColors.statusWarning,
+                            color: AppColors.warningFor(theme.brightness),
                             fontFeatures: AppTypography.tabularFigures,
                           ),
                         ),
                         Text(
                           'Failed: ${summary.failedCount}',
                           style: theme.textTheme.titleSmall?.copyWith(
-                            color: AppColors.statusDanger,
+                            color: AppColors.dangerFor(theme.brightness),
                             fontFeatures: AppTypography.tabularFigures,
                           ),
                         ),
                         Text(
                           'Conflicts: ${summary.conflictCount}',
                           style: theme.textTheme.titleSmall?.copyWith(
-                            color: AppColors.statusDanger,
+                            color: AppColors.dangerFor(theme.brightness),
                             fontFeatures: AppTypography.tabularFigures,
                           ),
                         ),
@@ -308,10 +308,10 @@ class _SyncCenterScreenState extends ConsumerState<SyncCenterScreen> {
                           op.syncState == SyncOperationState.failed.value;
                       final Color badgeColor =
                           isConflict || isFailed
-                              ? AppColors.statusDanger
+                              ? AppColors.dangerFor(theme.brightness)
                               : op.syncState == SyncOperationState.synced.value
-                              ? AppColors.statusSuccess
-                              : AppColors.statusWarning;
+                              ? AppColors.successFor(theme.brightness)
+                              : AppColors.warningFor(theme.brightness);
                       return ClinicalCard(
                         padding: const EdgeInsets.all(12),
                         child: Row(
@@ -337,7 +337,9 @@ class _SyncCenterScreenState extends ConsumerState<SyncCenterScreen> {
                                       op.lastError!,
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(
-                                            color: AppColors.statusDanger,
+                                            color: AppColors.dangerFor(
+                                              theme.brightness,
+                                            ),
                                           ),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,

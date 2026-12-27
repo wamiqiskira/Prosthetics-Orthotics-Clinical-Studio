@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 import 'app_typography.dart';
 
-/// Material 3 light and dark themes inspired by mindovermeter.com.
+/// Material 3 light and dark clinical themes (Alabaster & Obsidian Slate with
+/// surgical teal accents).
 class AppTheme {
   AppTheme._();
 
@@ -59,10 +60,24 @@ class AppTheme {
       onSecondary: brightness == Brightness.light ? Colors.white : canvas,
       secondaryContainer: secondary.withValues(alpha: 0.14),
       onSecondaryContainer: secondary,
-      error: AppColors.statusDanger,
-      onError: Colors.white,
+      error: AppColors.dangerFor(brightness),
+      onError:
+          brightness == Brightness.light
+              ? Colors.white
+              : const Color(0xFF26080A),
+      errorContainer:
+          brightness == Brightness.light
+              ? const Color(0xFFFEE2E2)
+              : const Color(0xFF3A161A),
+      onErrorContainer:
+          brightness == Brightness.light
+              ? const Color(0xFF991B1B)
+              : const Color(0xFFFECACA),
       surface: surface,
       onSurface: textPrimary,
+      surfaceContainerLow: surface,
+      surfaceContainer: surfaceAlt,
+      surfaceContainerHigh: surfaceAlt,
       surfaceContainerHighest: surfaceAlt,
       onSurfaceVariant: textSecondary,
       outline: border,
@@ -103,6 +118,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          elevation: 0,
           minimumSize: const Size(0, minTouchTarget),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           textStyle: textTheme.labelLarge,
@@ -135,7 +151,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surface,
+        fillColor: brightness == Brightness.dark ? surfaceAlt : surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 14,
@@ -157,7 +173,9 @@ class AppTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surface,
-        indicatorColor: primary.withValues(alpha: 0.14),
+        indicatorColor: primary.withValues(
+          alpha: brightness == Brightness.dark ? 0.16 : 0.12,
+        ),
         surfaceTintColor: Colors.transparent,
         height: 68,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {

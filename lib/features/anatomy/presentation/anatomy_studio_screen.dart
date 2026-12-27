@@ -377,17 +377,19 @@ class _AnatomyStudioScreenState extends ConsumerState<AnatomyStudioScreen> {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.statusWarning.withValues(alpha: 0.1),
+                  color: AppColors.warningFor(
+                    theme.brightness,
+                  ).withValues(alpha: 0.10),
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(12),
                   ),
                 ),
                 child: Row(
                   children: <Widget>[
-                    const Icon(
+                    Icon(
                       Icons.info_outline_rounded,
                       size: 16,
-                      color: AppColors.statusWarning,
+                      color: AppColors.warningFor(theme.brightness),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -395,7 +397,7 @@ class _AnatomyStudioScreenState extends ConsumerState<AnatomyStudioScreen> {
                         'Anatomical reference only — manual physical measurement '
                         'remains authoritative unless a validated calibrated scan is attached.',
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.statusWarning,
+                          color: AppColors.warningFor(theme.brightness),
                           fontWeight: FontWeight.w600,
                         ),
                       ),

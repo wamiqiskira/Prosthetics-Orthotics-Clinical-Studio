@@ -107,17 +107,19 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   ClinicalCard(
-                    borderColor: AppColors.statusWarning.withValues(alpha: 0.4),
-                    backgroundColor: AppColors.statusWarning.withValues(
-                      alpha: 0.06,
-                    ),
+                    borderColor: AppColors.warningFor(
+                      theme.brightness,
+                    ).withValues(alpha: 0.40),
+                    backgroundColor: AppColors.warningFor(
+                      theme.brightness,
+                    ).withValues(alpha: 0.08),
                     padding: const EdgeInsets.all(14),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        const Icon(
+                        Icon(
                           Icons.verified_user_outlined,
-                          color: AppColors.statusWarning,
+                          color: AppColors.warningFor(theme.brightness),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -316,10 +318,12 @@ class _TemplateCard extends StatelessWidget {
       tpl.reviewStatus,
     );
     final Color badgeColor = switch (review) {
-      TemplateReviewStatus.clinicallyReviewed => AppColors.statusSuccess,
-      TemplateReviewStatus.inReview => AppColors.statusInfo,
+      TemplateReviewStatus.clinicallyReviewed => AppColors.successFor(
+        theme.brightness,
+      ),
+      TemplateReviewStatus.inReview => AppColors.infoFor(theme.brightness),
       TemplateReviewStatus.archived => theme.colorScheme.onSurfaceVariant,
-      TemplateReviewStatus.draft => AppColors.statusWarning,
+      TemplateReviewStatus.draft => AppColors.warningFor(theme.brightness),
     };
 
     return ClinicalCard(

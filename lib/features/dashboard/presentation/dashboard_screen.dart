@@ -263,22 +263,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               _CompactStatPill(
                                 'Active',
                                 m.activeCases,
-                                AppColors.statusInfo,
+                                AppColors.infoFor(theme.brightness),
                               ),
                               _CompactStatPill(
                                 'Fabrication',
                                 m.inFabrication,
-                                AppColors.statusWarning,
+                                AppColors.warningFor(theme.brightness),
                               ),
                               _CompactStatPill(
                                 'Fitting',
                                 m.awaitingFitting,
-                                AppColors.statusInfo,
+                                AppColors.infoFor(theme.brightness),
                               ),
                               _CompactStatPill(
                                 'Done',
                                 m.completedCases,
-                                AppColors.statusSuccess,
+                                AppColors.successFor(theme.brightness),
                               ),
                               const SizedBox(width: 8),
                               TextButton.icon(
@@ -450,11 +450,11 @@ class _NoteRecordCard extends StatelessWidget {
     final CaseStatus st = CaseStatus.fromValue(c.status);
     final Color statusColor =
         CaseStatus.completedValues.contains(c.status)
-            ? AppColors.statusSuccess
+            ? AppColors.successFor(theme.brightness)
             : CaseStatus.awaitingFittingValues.contains(c.status)
-            ? AppColors.statusInfo
+            ? AppColors.infoFor(theme.brightness)
             : c.status == 'fabrication'
-            ? AppColors.statusWarning
+            ? AppColors.warningFor(theme.brightness)
             : theme.colorScheme.primary;
 
     return ClinicalCard(
@@ -522,7 +522,9 @@ class _NoteRecordCard extends StatelessWidget {
                   color:
                       isProsthetic
                           ? theme.colorScheme.primaryContainer
-                          : AppColors.statusInfo.withValues(alpha: 0.12),
+                          : AppColors.infoFor(
+                            theme.brightness,
+                          ).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(

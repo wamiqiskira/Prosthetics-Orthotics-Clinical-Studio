@@ -198,7 +198,7 @@ class OAuthLoopbackServer {
                   'No authorization code was returned.',
             )
             : _escapeHtml(_successDetail);
-    final String accent = isError ? '#9B2C2C' : '#205641';
+    final String accent = isError ? '#DC2626' : '#0D6E6E';
     final String badgeBg = isError ? '#FCEAEA' : '#E3EFE9';
     final String badgeText =
         isError ? 'Action required' : 'Authorization ready';
@@ -217,7 +217,7 @@ class OAuthLoopbackServer {
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #F8F9F3;
+      background: #F6F8FA;
       color: #172821;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       padding: 24px;

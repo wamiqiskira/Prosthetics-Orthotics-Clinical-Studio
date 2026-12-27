@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/themes/app_colors.dart';
+
 import '../data/procedural_anatomy_mesh.dart';
 import '../domain/anatomy_models.dart';
 
@@ -257,7 +259,7 @@ class Anatomy3dPainter extends CustomPainter {
                 ? const Color(0xFFDC2626)
                 : lm.isCustom
                 ? const Color(0xFF2563EB)
-                : (isDark ? const Color(0xFF2BD9A8) : const Color(0xFF205641));
+                : (isDark ? AppColors.primaryDark : AppColors.primaryLight);
         final double radius = lm.isHighlighted || lm.isSelected ? 8.0 : 5.5;
 
         canvas.drawCircle(pos, radius, Paint()..color = dotColor);
@@ -348,14 +350,14 @@ class Anatomy3dPainter extends CustomPainter {
             colors:
                 isDark
                     ? <Color>[
-                      const Color(0xFF4F7265).withValues(alpha: alpha * 0.95),
-                      const Color(0xFF284138).withValues(alpha: alpha * 0.72),
-                      const Color(0xFF152620).withValues(alpha: alpha * 0.92),
+                      const Color(0xFF435B74).withValues(alpha: alpha * 0.95),
+                      const Color(0xFF26384B).withValues(alpha: alpha * 0.72),
+                      const Color(0xFF14202D).withValues(alpha: alpha * 0.92),
                     ]
                     : <Color>[
-                      const Color(0xFFF6F1E9).withValues(alpha: alpha * 1.15),
-                      const Color(0xFFE5DDD0).withValues(alpha: alpha * 0.85),
-                      const Color(0xFFC8BEB0).withValues(alpha: alpha * 0.96),
+                      const Color(0xFFF1F5F9).withValues(alpha: alpha * 1.15),
+                      const Color(0xFFE2E8F0).withValues(alpha: alpha * 0.85),
+                      const Color(0xFFCBD5E1).withValues(alpha: alpha * 0.96),
                     ],
           ).createShader(bounds),
       );
@@ -365,7 +367,7 @@ class Anatomy3dPainter extends CustomPainter {
     canvas.drawPath(
       hull,
       Paint()
-        ..color = (isDark ? const Color(0xFF8DB3A4) : const Color(0xFF6B7B74))
+        ..color = (isDark ? const Color(0xFF89A4BF) : const Color(0xFF64748B))
             .withValues(alpha: dimmed ? 0.10 : (showMesh ? 0.46 : 0.30))
         ..strokeWidth = showMesh ? 1.15 : 0.95
         ..strokeJoin = StrokeJoin.round
@@ -385,7 +387,7 @@ class Anatomy3dPainter extends CustomPainter {
   }) {
     final Paint ribPaint =
         Paint()
-          ..color = (isDark ? const Color(0xFF9EB5A8) : const Color(0xFF475569))
+          ..color = (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569))
               .withValues(alpha: alpha)
           ..strokeWidth = 0.85
           ..style = PaintingStyle.stroke;
@@ -691,7 +693,7 @@ class Anatomy3dPainter extends CustomPainter {
   /// Vertical 1-inch level ruler ticks along the left margin of the 3D viewport.
   /// Highlights the active circumferential plane inch marker when enabled.
   void _paintOneInchLevelRuler(Canvas canvas, Size size) {
-    final Color baseInk = (isDark ? Colors.white : const Color(0xFF172821));
+    final Color baseInk = (isDark ? Colors.white : AppColors.lightTextPrimary);
     final Paint tickPaint =
         Paint()
           ..color = baseInk.withValues(alpha: 0.25)
@@ -810,7 +812,7 @@ class Anatomy3dPainter extends CustomPainter {
     // Draw AP / ML transverse-plane orientation axes when viewed axially or on spine
     if (camera.pitch.abs() > 1.15 || modelId == AnatomyModelId.spine) {
       final Color axisColor =
-          isDark ? const Color(0xFF2BD9A8) : const Color(0xFF205641);
+          isDark ? AppColors.primaryDark : AppColors.primaryLight;
       final Paint axisPaint =
           Paint()
             ..color = axisColor.withValues(alpha: 0.85)

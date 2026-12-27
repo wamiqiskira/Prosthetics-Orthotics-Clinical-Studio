@@ -346,9 +346,9 @@ class _CaseCard extends StatelessWidget {
     final CasePriority priority = CasePriority.fromValue(c.priority);
     final Color statusColor =
         CaseStatus.completedValues.contains(c.status)
-            ? AppColors.statusSuccess
+            ? AppColors.successFor(theme.brightness)
             : c.status == CaseStatus.measurementsPending.value
-            ? AppColors.statusWarning
+            ? AppColors.warningFor(theme.brightness)
             : theme.colorScheme.primary;
 
     return ClinicalCard(
@@ -409,8 +409,8 @@ class _CaseCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
                 color: (priority == CasePriority.emergency
-                        ? AppColors.statusDanger
-                        : AppColors.statusWarning)
+                        ? AppColors.dangerFor(theme.brightness)
+                        : AppColors.warningFor(theme.brightness))
                     .withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(6),
               ),
@@ -419,8 +419,8 @@ class _CaseCard extends StatelessWidget {
                 style: theme.textTheme.bodySmall?.copyWith(
                   color:
                       priority == CasePriority.emergency
-                          ? AppColors.statusDanger
-                          : AppColors.statusWarning,
+                          ? AppColors.dangerFor(theme.brightness)
+                          : AppColors.warningFor(theme.brightness),
                   fontWeight: FontWeight.w600,
                 ),
               ),

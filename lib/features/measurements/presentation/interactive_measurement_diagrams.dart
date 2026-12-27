@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/clinical_constants.dart';
 import '../../../core/utilities/unit_converter.dart';
 import '../../../core/widgets/clinical_card.dart';
-import '../../../shared/themes/app_colors.dart';
 import '../../../shared/themes/app_typography.dart';
 import '../domain/anatomical_diagram_models.dart';
 import 'anatomical_diagram_painter.dart';
@@ -1012,16 +1011,14 @@ class _DiagramPillInput extends StatelessWidget {
     final bool isDark = theme.brightness == Brightness.dark;
     final Color bg =
         isActive || isFilled
-            ? (isDark
-                ? AppColors.primaryDark.withValues(alpha: 0.22)
-                : const Color(0xFFF0FDFA))
-            : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0));
+            ? theme.colorScheme.primary.withValues(alpha: isDark ? 0.20 : 0.10)
+            : theme.colorScheme.surfaceContainerHighest;
     final Color border =
         isActive
             ? theme.colorScheme.primary
             : isFilled
             ? theme.colorScheme.primary.withValues(alpha: 0.55)
-            : Colors.transparent;
+            : theme.colorScheme.outline.withValues(alpha: 0.75);
 
     return SizedBox(
       width: width,

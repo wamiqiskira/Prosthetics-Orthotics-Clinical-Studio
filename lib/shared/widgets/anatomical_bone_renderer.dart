@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../themes/app_colors.dart';
+
 /// Shared procedural medical-illustration renderer for sculpted osteological
 /// bones, articular cartilage, and natural soft-tissue envelopes.
 ///
@@ -149,25 +151,25 @@ class NaturalBoneRenderer {
         isGhost
             ? (isDark
                 ? <Color>[
-                  const Color(0xFF4C685E).withValues(alpha: 0.30),
-                  const Color(0xFF2B4239).withValues(alpha: 0.20),
-                  const Color(0xFF1A2D26).withValues(alpha: 0.32),
+                  const Color(0xFF3C5168).withValues(alpha: 0.30),
+                  const Color(0xFF243446).withValues(alpha: 0.20),
+                  const Color(0xFF141F2B).withValues(alpha: 0.32),
                 ]
                 : <Color>[
-                  const Color(0xFFEAF0EC).withValues(alpha: 0.62),
-                  const Color(0xFFDCE5DF).withValues(alpha: 0.45),
-                  const Color(0xFFC8D5CE).withValues(alpha: 0.56),
+                  const Color(0xFFE6EDF3).withValues(alpha: 0.62),
+                  const Color(0xFFD7E2EC).withValues(alpha: 0.45),
+                  const Color(0xFFC3D2DF).withValues(alpha: 0.56),
                 ])
             : (isDark
                 ? <Color>[
-                  const Color(0xFF45665B).withValues(alpha: 0.48),
-                  const Color(0xFF29443B).withValues(alpha: 0.36),
-                  const Color(0xFF1A2E27).withValues(alpha: 0.52),
+                  const Color(0xFF3C5168).withValues(alpha: 0.48),
+                  const Color(0xFF243446).withValues(alpha: 0.36),
+                  const Color(0xFF141F2B).withValues(alpha: 0.52),
                 ]
                 : <Color>[
-                  const Color(0xFFF6F1EA).withValues(alpha: 0.90),
-                  const Color(0xFFEBE4D9).withValues(alpha: 0.72),
-                  const Color(0xFFD8D0C4).withValues(alpha: 0.80),
+                  const Color(0xFFF1F5F9).withValues(alpha: 0.90),
+                  const Color(0xFFE2E8F0).withValues(alpha: 0.72),
+                  const Color(0xFFCBD5E1).withValues(alpha: 0.80),
                 ]);
 
     canvas.drawPath(
@@ -184,7 +186,7 @@ class NaturalBoneRenderer {
     canvas.drawPath(
       path,
       Paint()
-        ..color = (isDark ? const Color(0xFF7FA395) : const Color(0xFF6B7B74))
+        ..color = (isDark ? const Color(0xFF7B95B0) : const Color(0xFF64748B))
             .withValues(alpha: isGhost ? 0.32 : 0.46)
         ..strokeWidth = isGhost ? 1.0 : 1.25
         ..strokeJoin = StrokeJoin.round
@@ -2071,9 +2073,9 @@ class AnatomicalBonePaths {
     final double rx = math.min(w * 0.31, 128.0);
     final double ry = math.min(h * 0.28, 72.0);
     final Color accent =
-        isDark ? const Color(0xFF2BD9A8) : const Color(0xFF205641);
+        isDark ? AppColors.primaryDark : AppColors.primaryLight;
     final Color subtleInk =
-        isDark ? const Color(0xFF9EB5A8) : const Color(0xFF47584F);
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
 
     // 1. Soft axial cross-section trunk outline (wider laterally, flattened posteriorly)
     final Path bodyWall =
@@ -2255,7 +2257,7 @@ class AnatomicalBonePaths {
       Offset(cx, vY + vr * 0.28),
       vr * 0.28,
       Paint()
-        ..color = isDark ? const Color(0xFF10201B) : const Color(0xFFDDE5DF),
+        ..color = isDark ? const Color(0xFF0F1722) : const Color(0xFFE2E8F0),
     );
 
     // 4. Optional subtle 3-point scoliosis derotation / rib-hump pressure vectors
