@@ -170,4 +170,61 @@ void main() {
       );
     },
   );
+
+  test(
+    'supports optional custom clinic job numbers with uniqueness enforcement and audit logging',
+    () async {
+      final Patient patient = await patientRepo.createPatient(
+        const PatientFormData(fullName: 'Custom Job Patient'),
+      );
+
+      final Case custom = await caseRepo.createCase(
+        CaseFormData(
+          patientId: patient.id,
+          domain: 'orthotics',
+          anatomicalRegion: 'lower_limb',
+          laterality: 'right',
+          customJobNumber: 'CLN-2026-042',
+        ),
+      );
+      expect(custom.jobNumber, 'CLN-2026-042');
+
+      // Duplicate clinic job number is rejected.
+      await expectLater(
+        () => caseRepo.createCase(
+          CaseFormData(
+            patientId: patient.id,
+            domain: 'prosthetics',
+            anatomicalRegion: 'lower_limb',
+            laterality: 'left',
+            customJobNumber: 'CLN-2026-042',
+          ),
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+
+      // Editing job number logs old -> new in audit history.
+      final Case edited = await caseRepo.updateCase(
+        caseId: custom.id,
+        data: CaseFormData(
+          patientId: patient.id,
+          domain: 'orthotics',
+          anatomicalRegion: 'lower_limb',
+          laterality: 'right',
+          customJobNumber: 'CLN-2026-099',
+        ),
+      );
+      expect(edited.jobNumber, 'CLN-2026-099');
+
+      final history = await caseRepo.watchCaseHistory(custom.id).first;
+      expect(
+        history.any(
+          (h) =>
+              h.summary.contains('CLN-2026-042') &&
+              h.summary.contains('CLN-2026-099'),
+        ),
+        isTrue,
+      );
+    },
+  );
 }

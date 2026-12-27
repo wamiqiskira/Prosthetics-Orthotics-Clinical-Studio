@@ -803,6 +803,41 @@ class Anatomy3dPainter extends CustomPainter {
       ring,
       Paint()
         ..color = const Color(0xFFD97706)
+        ..strokeWidth = 2.0
+        ..style = PaintingStyle.stroke,
+    );
+
+    // Draw AP / ML transverse-plane orientation axes when viewed axially or on spine
+    if (camera.pitch.abs() > 1.15 || modelId == AnatomyModelId.spine) {
+      final Color axisColor =
+          isDark ? const Color(0xFF2BD9A8) : const Color(0xFF205641);
+      final Paint axisPaint =
+          Paint()
+            ..color = axisColor.withValues(alpha: 0.85)
+            ..strokeWidth = 1.6;
+      final Offset ant = project(Vec3(cx, planeY, rz + 0.08), camera, size);
+      final Offset post = project(Vec3(cx, planeY, -rz - 0.08), camera, size);
+      final Offset rightPt = project(
+        Vec3(cx + rx + 0.08, planeY, 0),
+        camera,
+        size,
+      );
+      final Offset leftPt = project(
+        Vec3(cx - rx - 0.08, planeY, 0),
+        camera,
+        size,
+      );
+      canvas.drawLine(ant, post, axisPaint);
+      canvas.drawLine(rightPt, leftPt, axisPaint);
+      _drawBadge(canvas, ant, 'Ant', axisColor);
+      _drawBadge(canvas, post, 'Post', axisColor);
+      _drawBadge(canvas, rightPt, 'R', axisColor);
+      _drawBadge(canvas, leftPt, 'L', axisColor);
+    }
+    canvas.drawPath(
+      ring,
+      Paint()
+        ..color = const Color(0xFFD97706)
         ..strokeWidth = 2.6
         ..style = PaintingStyle.stroke,
     );

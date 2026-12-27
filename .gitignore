@@ -66,3 +66,7 @@ android/key.conf
 
 # Local untracked file kept outside version control
 KEYGEN FOR RSA SECURITY.JPG
+
+# Exported patient CSV reports (PHI — never commit)
+exports/
+patients_export_*.csv

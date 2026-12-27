@@ -66,6 +66,7 @@ class CaseFormData {
     this.priority = 'routine',
     this.registrationDate,
     this.notes,
+    this.customJobNumber,
   });
 
   final String patientId;
@@ -82,4 +83,5 @@ class CaseFormData {
   final String priority;
   final DateTime? registrationDate;
   final String? notes;
+  final String? customJobNumber;
 }

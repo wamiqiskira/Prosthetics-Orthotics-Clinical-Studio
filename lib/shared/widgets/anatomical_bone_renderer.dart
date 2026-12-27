@@ -1231,4 +1231,1250 @@ class AnatomicalBonePaths {
       )
       ..close();
   }
+
+  /// Crisp anterior/three-quarter intact standing foot (malleoli, tarsal arch,
+  /// metatarsal rays, and toes resting cleanly on the floor line).
+  static void drawNaturalStandingFoot(
+    Canvas canvas, {
+    required double ankleX,
+    required double floorY,
+    required double footWidth,
+    required bool isLateralLeft,
+    required bool isDark,
+    double opacity = 1.0,
+  }) {
+    final double lat = isLateralLeft ? -1.0 : 1.0;
+    final double ankleY = floorY - footWidth * 0.72;
+
+    // Soft-tissue plantar & dorsal envelope
+    final Path footEnv =
+        Path()
+          ..moveTo(ankleX - lat * footWidth * 0.42, ankleY - footWidth * 0.14)
+          ..quadraticBezierTo(
+            ankleX - lat * footWidth * 0.56,
+            floorY - footWidth * 0.18,
+            ankleX - lat * footWidth * 0.32,
+            floorY + 1,
+          )
+          ..lineTo(ankleX + lat * footWidth * 0.74, floorY + 1)
+          ..cubicTo(
+            ankleX + lat * footWidth * 0.94,
+            floorY - footWidth * 0.05,
+            ankleX + lat * footWidth * 0.90,
+            floorY - footWidth * 0.30,
+            ankleX + lat * footWidth * 0.56,
+            floorY - footWidth * 0.42,
+          )
+          ..quadraticBezierTo(
+            ankleX + lat * footWidth * 0.42,
+            ankleY + footWidth * 0.05,
+            ankleX + lat * footWidth * 0.40,
+            ankleY - footWidth * 0.14,
+          )
+          ..close();
+
+    NaturalBoneRenderer.drawSculptedTissue(
+      canvas,
+      footEnv,
+      bounds: footEnv.getBounds(),
+      isDark: isDark,
+      vertical: false,
+      isGhost: opacity < 0.65,
+    );
+
+    // Subtle ankle talar dome + malleoli cartilage
+    NaturalBoneRenderer.drawArticularCartilage(
+      canvas,
+      Offset(ankleX, ankleY + footWidth * 0.08),
+      footWidth * 0.30,
+      footWidth * 0.12,
+      isDark: isDark,
+      opacity: opacity * 0.75,
+    );
+
+    // 5 natural metatarsal / toe rays fanning toward lateral side
+    final Paint rayPaint =
+        Paint()
+          ..color = (isDark ? const Color(0xFFE3D8C3) : const Color(0xFF9C8B72))
+              .withValues(alpha: 0.72 * opacity)
+          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke;
+
+    for (int i = 0; i < 5; i++) {
+      final double t = i / 4.0;
+      final double sx = ankleX + lat * footWidth * (-0.16 + t * 0.46);
+      final double ex = ankleX + lat * footWidth * (-0.22 + t * 0.92);
+      final double ey = floorY - footWidth * (0.09 + (i == 0 ? 0.02 : 0.01));
+      rayPaint.strokeWidth = i == 0 ? 2.6 : 1.7;
+      canvas.drawLine(
+        Offset(sx, ankleY + footWidth * 0.24),
+        Offset(ex, ey),
+        rayPaint,
+      );
+    }
+
+    // Heel / calcaneal base hint
+    final Path heel =
+        Path()..addOval(
+          Rect.fromCenter(
+            center: Offset(
+              ankleX - lat * footWidth * 0.04,
+              floorY - footWidth * 0.20,
+            ),
+            width: footWidth * 0.46,
+            height: footWidth * 0.28,
+          ),
+        );
+    NaturalBoneRenderer.drawNaturalBone(
+      canvas,
+      heel,
+      bounds: heel.getBounds(),
+      isDark: isDark,
+      vertical: false,
+      opacity: opacity * 0.78,
+      strokeWidth: 0.85,
+    );
+  }
+
+  /// High-detail lateral-profile plantigrade intact foot (calcaneus, talus dome,
+  /// medial arch, metatarsal rays, and toes at 90° to tibia/fibula) for orthotics.
+  static void drawHorizontalIntactFoot(
+    Canvas canvas, {
+    required double ankleX,
+    required double ankleY,
+    required double footLength,
+    required double footHeight,
+    required bool isDark,
+  }) {
+    // Foot projects downward/forward (plantigrade 90° perpendicular to horizontal shin)
+    // Heel lies posterior (positive Y), toes project anterior (negative Y).
+    final Path tissue =
+        Path()
+          ..moveTo(ankleX + footLength * 0.16, ankleY - footHeight * 0.32)
+          ..quadraticBezierTo(
+            ankleX - footLength * 0.26,
+            ankleY - footHeight * 0.56,
+            ankleX - footLength * 0.48,
+            ankleY - footHeight * 0.96,
+          )
+          ..cubicTo(
+            ankleX - footLength * 0.58,
+            ankleY - footHeight * 1.16,
+            ankleX - footLength * 0.78,
+            ankleY - footHeight * 1.06,
+            ankleX - footLength * 0.74,
+            ankleY - footHeight * 0.66,
+          )
+          ..quadraticBezierTo(
+            ankleX - footLength * 0.68,
+            ankleY - footHeight * 0.14,
+            ankleX - footLength * 0.60,
+            ankleY + footHeight * 0.36,
+          )
+          ..quadraticBezierTo(
+            ankleX - footLength * 0.52,
+            ankleY + footHeight * 0.62,
+            ankleX - footLength * 0.16,
+            ankleY + footHeight * 0.52,
+          )
+          ..quadraticBezierTo(
+            ankleX + footLength * 0.18,
+            ankleY + footHeight * 0.46,
+            ankleX + footLength * 0.26,
+            ankleY + footHeight * 0.08,
+          )
+          ..close();
+
+    NaturalBoneRenderer.drawSculptedTissue(
+      canvas,
+      tissue,
+      bounds: tissue.getBounds(),
+      isDark: isDark,
+      vertical: false,
+    );
+
+    // Calcaneus + talus body
+    final Path hindfoot =
+        Path()
+          ..moveTo(ankleX + footLength * 0.06, ankleY - footHeight * 0.16)
+          ..quadraticBezierTo(
+            ankleX - footLength * 0.18,
+            ankleY - footHeight * 0.22,
+            ankleX - footLength * 0.32,
+            ankleY + footHeight * 0.08,
+          )
+          ..quadraticBezierTo(
+            ankleX - footLength * 0.36,
+            ankleY + footHeight * 0.38,
+            ankleX - footLength * 0.12,
+            ankleY + footHeight * 0.42,
+          )
+          ..quadraticBezierTo(
+            ankleX + footLength * 0.10,
+            ankleY + footHeight * 0.36,
+            ankleX + footLength * 0.12,
+            ankleY + footHeight * 0.04,
+          )
+          ..close();
+    NaturalBoneRenderer.drawNaturalBone(
+      canvas,
+      hindfoot,
+      bounds: hindfoot.getBounds(),
+      isDark: isDark,
+      vertical: false,
+      strokeWidth: 1.0,
+    );
+
+    // Metatarsal arch extending to phalanges / toes
+    final Path arch =
+        Path()
+          ..moveTo(ankleX - footLength * 0.22, ankleY - footHeight * 0.14)
+          ..quadraticBezierTo(
+            ankleX - footLength * 0.40,
+            ankleY - footHeight * 0.54,
+            ankleX - footLength * 0.58,
+            ankleY - footHeight * 0.88,
+          )
+          ..quadraticBezierTo(
+            ankleX - footLength * 0.66,
+            ankleY - footHeight * 0.82,
+            ankleX - footLength * 0.60,
+            ankleY - footHeight * 0.58,
+          )
+          ..quadraticBezierTo(
+            ankleX - footLength * 0.46,
+            ankleY - footHeight * 0.20,
+            ankleX - footLength * 0.32,
+            ankleY + footHeight * 0.10,
+          )
+          ..close();
+    NaturalBoneRenderer.drawNaturalBone(
+      canvas,
+      arch,
+      bounds: arch.getBounds(),
+      isDark: isDark,
+      vertical: false,
+      strokeWidth: 0.95,
+    );
+
+    // Articulating talocrural cartilage glow
+    NaturalBoneRenderer.drawArticularCartilage(
+      canvas,
+      Offset(ankleX + footLength * 0.04, ankleY - footHeight * 0.08),
+      footLength * 0.11,
+      footHeight * 0.22,
+      isDark: isDark,
+    );
+  }
+
+  /// Natural horizontal upper limb silhouette & osteological bones (humerus,
+  /// hooked-olecranon ulna, bowed radius). Ends in an intact articulated hand
+  /// for orthotics (`isIntactHand: true`) or a rounded residual limb for
+  /// prosthetics (`isIntactHand: false`).
+  static void drawHorizontalUpperLimb(
+    Canvas canvas, {
+    required double proximalX,
+    required double elbowX,
+    required double distalX,
+    required double midY,
+    required double maxHalfH,
+    required bool isIntactHand,
+    required bool isDark,
+  }) {
+    // Distal humerus with spherical capitellum/trochlea flare
+    final Path humerus =
+        Path()
+          ..moveTo(proximalX, midY - maxHalfH * 0.19)
+          ..cubicTo(
+            proximalX - (proximalX - elbowX) * 0.42,
+            midY - maxHalfH * 0.22,
+            elbowX + (proximalX - elbowX) * 0.22,
+            midY - maxHalfH * 0.36,
+            elbowX,
+            midY - maxHalfH * 0.24,
+          )
+          ..cubicTo(
+            elbowX - (proximalX - elbowX) * 0.12,
+            midY - maxHalfH * 0.06,
+            elbowX - (proximalX - elbowX) * 0.12,
+            midY + maxHalfH * 0.10,
+            elbowX,
+            midY + maxHalfH * 0.28,
+          )
+          ..cubicTo(
+            elbowX + (proximalX - elbowX) * 0.22,
+            midY + maxHalfH * 0.38,
+            proximalX - (proximalX - elbowX) * 0.42,
+            midY + maxHalfH * 0.22,
+            proximalX,
+            midY + maxHalfH * 0.19,
+          )
+          ..close();
+
+    NaturalBoneRenderer.drawArticularCartilage(
+      canvas,
+      Offset(elbowX - 2, midY + maxHalfH * 0.02),
+      (proximalX - elbowX) * 0.08,
+      maxHalfH * 0.28,
+      isDark: isDark,
+    );
+    NaturalBoneRenderer.drawNaturalBone(
+      canvas,
+      humerus,
+      bounds: humerus.getBounds(),
+      isDark: isDark,
+      vertical: false,
+    );
+
+    final double forearmEnd =
+        isIntactHand ? distalX + (elbowX - distalX) * 0.28 : distalX;
+    final double faSpan = elbowX - forearmEnd;
+
+    // Hooked olecranon ulna (medial/inferior)
+    final Path ulna =
+        Path()
+          ..moveTo(elbowX + 2, midY + maxHalfH * 0.08)
+          ..cubicTo(
+            elbowX - faSpan * 0.06,
+            midY + maxHalfH * 0.02,
+            elbowX - faSpan * 0.22,
+            midY + maxHalfH * 0.10,
+            elbowX - faSpan * 0.48,
+            midY + maxHalfH * 0.13,
+          )
+          ..lineTo(forearmEnd, midY + maxHalfH * 0.10)
+          ..quadraticBezierTo(
+            forearmEnd - faSpan * 0.04,
+            midY + maxHalfH * 0.17,
+            forearmEnd,
+            midY + maxHalfH * 0.23,
+          )
+          ..lineTo(elbowX - faSpan * 0.20, midY + maxHalfH * 0.26)
+          ..cubicTo(
+            elbowX - faSpan * 0.04,
+            midY + maxHalfH * 0.36,
+            elbowX + 4,
+            midY + maxHalfH * 0.32,
+            elbowX + 2,
+            midY + maxHalfH * 0.08,
+          )
+          ..close();
+
+    // Bowed radius with discoid proximal head & flared distal styloid
+    final Path radius =
+        Path()
+          ..moveTo(elbowX - faSpan * 0.03, midY - maxHalfH * 0.22)
+          ..cubicTo(
+            elbowX - faSpan * 0.12,
+            midY - maxHalfH * 0.14,
+            elbowX - faSpan * 0.28,
+            midY - maxHalfH * 0.20,
+            elbowX - faSpan * 0.56,
+            midY - maxHalfH * 0.18,
+          )
+          ..lineTo(forearmEnd, midY - maxHalfH * 0.22)
+          ..quadraticBezierTo(
+            forearmEnd - faSpan * 0.04,
+            midY - maxHalfH * 0.13,
+            forearmEnd,
+            midY - maxHalfH * 0.05,
+          )
+          ..quadraticBezierTo(
+            elbowX - faSpan * 0.50,
+            midY - maxHalfH * 0.06,
+            elbowX - faSpan * 0.14,
+            midY - maxHalfH * 0.05,
+          )
+          ..quadraticBezierTo(
+            elbowX - faSpan * 0.02,
+            midY - maxHalfH * 0.08,
+            elbowX - faSpan * 0.03,
+            midY - maxHalfH * 0.22,
+          )
+          ..close();
+
+    NaturalBoneRenderer.drawNaturalBone(
+      canvas,
+      ulna,
+      bounds: ulna.getBounds(),
+      isDark: isDark,
+      vertical: false,
+      strokeWidth: 0.95,
+    );
+    NaturalBoneRenderer.drawNaturalBone(
+      canvas,
+      radius,
+      bounds: radius.getBounds(),
+      isDark: isDark,
+      vertical: false,
+      strokeWidth: 0.95,
+    );
+
+    if (isIntactHand) {
+      final double handLen = forearmEnd - distalX;
+      // Carpal cluster
+      final Path carpals =
+          Path()..addRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(
+                center: Offset(forearmEnd - handLen * 0.14, midY),
+                width: handLen * 0.24,
+                height: maxHalfH * 0.42,
+              ),
+              const Radius.circular(5),
+            ),
+          );
+      NaturalBoneRenderer.drawNaturalBone(
+        canvas,
+        carpals,
+        bounds: carpals.getBounds(),
+        isDark: isDark,
+        vertical: false,
+        strokeWidth: 0.9,
+      );
+
+      // Metacarpals & phalanges (4 fingers + abducted thumb)
+      final Paint fingerBone =
+          Paint()
+            ..color =
+                (isDark ? const Color(0xFFE3D8C3) : const Color(0xFFCBBBA2))
+            ..strokeWidth = 3.2
+            ..strokeCap = StrokeCap.round
+            ..style = PaintingStyle.stroke;
+      final Paint fingerOutline =
+          Paint()
+            ..color =
+                (isDark ? const Color(0xFF7D6F5B) : const Color(0xFF786955))
+            ..strokeWidth = 4.6
+            ..strokeCap = StrokeCap.round
+            ..style = PaintingStyle.stroke;
+
+      final List<(double, double)> rays = <(double, double)>[
+        (-0.34, 0.72), // Thumb
+        (-0.22, 0.94), // Index
+        (-0.04, 1.00), // Middle
+        (0.14, 0.92), // Ring
+        (0.30, 0.76), // Little
+      ];
+      for (int i = 0; i < rays.length; i++) {
+        final double yFrac = rays[i].$1;
+        final double lenFrac = rays[i].$2;
+        final Offset s = Offset(
+          forearmEnd - handLen * (i == 0 ? 0.18 : 0.24),
+          midY + maxHalfH * yFrac * 0.65,
+        );
+        final Offset e = Offset(
+          forearmEnd - handLen * lenFrac,
+          midY + maxHalfH * (i == 0 ? -0.56 : yFrac * 0.92),
+        );
+        canvas.drawLine(s, e, fingerOutline);
+        canvas.drawLine(s, e, fingerBone);
+      }
+    }
+  }
+
+  /// Natural standing bilateral upper-limb diagram with sloped trapezius/deltoids,
+  /// paired S-curved clavicles, carrying-angle arms, intact sound hand (and
+  /// intact affected hand for orthotics), and osteological humerus/ulna/radius.
+  static void drawNaturalUpperLimbAnatomy(
+    Canvas canvas, {
+    required Size size,
+    required bool isLeftAffected,
+    required bool isAffectedIntact,
+    required bool isDark,
+    required double shoulderY,
+    required double elbowY,
+    required double wristY,
+    required double distalAffectedY,
+  }) {
+    final double w = size.width;
+    final double h = size.height;
+    final double cx = w / 2;
+    final double neckHalfW = math.min(w * 0.045, 16.0);
+    final double shoulderHalfW = math.min(w * 0.17, 62.0);
+    final double waistHalfW = shoulderHalfW * 0.68;
+    final double hipHalfW = shoulderHalfW * 0.80;
+
+    // 1. Head & neck softly grounded above sloped trapezius
+    final Path head =
+        Path()..addOval(
+          Rect.fromCenter(
+            center: Offset(cx, h * 0.105),
+            width: math.min(w * 0.10, 34.0),
+            height: h * 0.125,
+          ),
+        );
+    NaturalBoneRenderer.drawSculptedTissue(
+      canvas,
+      head,
+      bounds: head.getBounds(),
+      isDark: isDark,
+      vertical: true,
+      isGhost: true,
+    );
+
+    // 2. Anatomical head-neck-trapezius-ribcage-waist-hip contour
+    final Path torso =
+        Path()
+          ..moveTo(cx - neckHalfW, h * 0.155)
+          ..lineTo(cx - neckHalfW, h * 0.195)
+          ..quadraticBezierTo(
+            cx - shoulderHalfW * 0.72,
+            shoulderY - h * 0.035,
+            cx - shoulderHalfW,
+            shoulderY + h * 0.015,
+          )
+          ..cubicTo(
+            cx - shoulderHalfW * 0.94,
+            shoulderY + h * 0.18,
+            cx - waistHalfW,
+            h * 0.46,
+            cx - waistHalfW * 1.04,
+            h * 0.56,
+          )
+          ..quadraticBezierTo(
+            cx - hipHalfW,
+            h * 0.67,
+            cx - hipHalfW * 0.78,
+            h * 0.73,
+          )
+          ..quadraticBezierTo(cx, h * 0.75, cx + hipHalfW * 0.78, h * 0.73)
+          ..quadraticBezierTo(
+            cx + hipHalfW,
+            h * 0.67,
+            cx + waistHalfW * 1.04,
+            h * 0.56,
+          )
+          ..cubicTo(
+            cx + waistHalfW,
+            h * 0.46,
+            cx + shoulderHalfW * 0.94,
+            shoulderY + h * 0.18,
+            cx + shoulderHalfW,
+            shoulderY + h * 0.015,
+          )
+          ..quadraticBezierTo(
+            cx + shoulderHalfW * 0.72,
+            shoulderY - h * 0.035,
+            cx + neckHalfW,
+            h * 0.195,
+          )
+          ..lineTo(cx + neckHalfW, h * 0.155)
+          ..close();
+    NaturalBoneRenderer.drawSculptedTissue(
+      canvas,
+      torso,
+      bounds: torso.getBounds(),
+      isDark: isDark,
+      vertical: true,
+      isGhost: true,
+    );
+
+    // Paired S-curved clavicles + sternal manubrium
+    final Path sternum =
+        Path()
+          ..moveTo(cx - 5, shoulderY - 3)
+          ..lineTo(cx + 5, shoulderY - 3)
+          ..lineTo(cx + 3, shoulderY + h * 0.075)
+          ..quadraticBezierTo(
+            cx,
+            shoulderY + h * 0.09,
+            cx - 3,
+            shoulderY + h * 0.075,
+          )
+          ..close();
+    NaturalBoneRenderer.drawNaturalBone(
+      canvas,
+      sternum,
+      bounds: sternum.getBounds(),
+      isDark: isDark,
+      opacity: 0.55,
+      strokeWidth: 0.85,
+    );
+    final Paint clavFill =
+        Paint()
+          ..color = (isDark ? const Color(0xFFDCD0BA) : const Color(0xFFE7DCCA))
+              .withValues(alpha: 0.82)
+          ..strokeWidth = 3.8
+          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke;
+    final Paint clavOutline =
+        Paint()
+          ..color = (isDark ? const Color(0xFF7D6F5B) : const Color(0xFF786955))
+              .withValues(alpha: 0.75)
+          ..strokeWidth = 5.2
+          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke;
+    for (final double s in <double>[-1.0, 1.0]) {
+      final Path c =
+          Path()
+            ..moveTo(cx + s * 4, shoulderY - 1)
+            ..cubicTo(
+              cx + s * shoulderHalfW * 0.36,
+              shoulderY - 8,
+              cx + s * shoulderHalfW * 0.68,
+              shoulderY + 4,
+              cx + s * shoulderHalfW * 0.96,
+              shoulderY - 2,
+            );
+      canvas.drawPath(c, clavOutline);
+      canvas.drawPath(c, clavFill);
+    }
+
+    void drawArm({
+      required bool isLeftSide,
+      required bool isAffected,
+      required bool intact,
+    }) {
+      final double s = isLeftSide ? -1.0 : 1.0;
+      final double shX = cx + s * (shoulderHalfW * 0.95);
+      final double elX = cx + s * (shoulderHalfW * 1.12);
+      final double wrX = cx + s * (shoulderHalfW * 1.28);
+      final double endY = intact ? wristY : distalAffectedY;
+      final double endX =
+          intact
+              ? wrX
+              : (elX +
+                  (wrX - elX) *
+                      ((distalAffectedY - elbowY) /
+                              math.max(1.0, wristY - elbowY))
+                          .clamp(0.0, 1.0));
+
+      // Organic deltoid -> biceps -> elbow -> brachioradialis -> wrist contour
+      final Path armPath = Path();
+      armPath.moveTo(shX - s * 7, shoulderY - 8);
+      armPath.cubicTo(
+        shX + s * 15,
+        shoulderY - 8,
+        shX + s * 19,
+        shoulderY + 14,
+        elX + s * 11,
+        elbowY - 8,
+      );
+      if (intact) {
+        armPath.cubicTo(
+          elX + s * 13,
+          elbowY + 16,
+          wrX + s * 7,
+          wristY - 16,
+          wrX + s * 5,
+          wristY,
+        );
+        // Sculpted intact hand: thumb + rounded palm + 4 finger tips
+        armPath.quadraticBezierTo(
+          wrX + s * 10,
+          wristY + 11,
+          wrX + s * 13,
+          wristY + 20,
+        );
+        armPath.quadraticBezierTo(
+          wrX + s * 9,
+          wristY + 26,
+          wrX + s * 4,
+          wristY + 34,
+        );
+        armPath.quadraticBezierTo(
+          wrX - s * 3,
+          wristY + 38,
+          wrX - s * 7,
+          wristY + 24,
+        );
+        armPath.lineTo(wrX - s * 5, wristY);
+        armPath.cubicTo(
+          wrX - s * 7,
+          wristY - 18,
+          elX - s * 10,
+          elbowY + 12,
+          elX - s * 9,
+          elbowY - 4,
+        );
+      } else {
+        // Tapered rounded residual limb
+        armPath.quadraticBezierTo(
+          endX + s * 10,
+          endY - 10,
+          endX + s * 8,
+          endY - 2,
+        );
+        armPath.quadraticBezierTo(endX, endY + 12, endX - s * 8, endY - 2);
+        armPath.quadraticBezierTo(
+          elX - s * 10,
+          elbowY + 14,
+          elX - s * 9,
+          elbowY - 4,
+        );
+      }
+      armPath.cubicTo(
+        shX - s * 10,
+        shoulderY + 26,
+        shX - s * 8,
+        shoulderY + 8,
+        shX - s * 7,
+        shoulderY - 8,
+      );
+      armPath.close();
+
+      NaturalBoneRenderer.drawSculptedTissue(
+        canvas,
+        armPath,
+        bounds: armPath.getBounds(),
+        isDark: isDark,
+        vertical: true,
+        isGhost: !isAffected,
+      );
+
+      final double boneOpacity = isAffected ? 0.96 : 0.34;
+
+      // Sculpted curved humerus (spherical head + flared epicondyles)
+      final Path hum =
+          Path()
+            ..moveTo(shX - s * 2, shoulderY + 1)
+            ..cubicTo(
+              shX + s * 7,
+              shoulderY - 6,
+              shX + s * 8,
+              shoulderY + 6,
+              shX + s * 4,
+              shoulderY + 10,
+            )
+            ..quadraticBezierTo(
+              (shX + elX) / 2 + s * 3,
+              (shoulderY + elbowY) / 2,
+              elX + s * 6,
+              elbowY - 3,
+            )
+            ..quadraticBezierTo(elX, elbowY + 5, elX - s * 6, elbowY - 3)
+            ..quadraticBezierTo(
+              (shX + elX) / 2 - s * 3,
+              (shoulderY + elbowY) / 2,
+              shX - s * 3,
+              shoulderY + 10,
+            )
+            ..close();
+      NaturalBoneRenderer.drawNaturalBone(
+        canvas,
+        hum,
+        bounds: hum.getBounds(),
+        isDark: isDark,
+        opacity: boneOpacity,
+        strokeWidth: 0.95,
+      );
+
+      // Natural bowed radius & ulna
+      final double ulnaEndY = endY - (intact ? 2 : 5);
+      final Path ulna =
+          Path()
+            ..moveTo(elX - s * 4.5, elbowY + 3)
+            ..quadraticBezierTo(
+              (elX + endX) / 2 - s * 5,
+              (elbowY + ulnaEndY) / 2,
+              endX - s * 3.5,
+              ulnaEndY,
+            )
+            ..lineTo(endX - s * 0.8, ulnaEndY)
+            ..quadraticBezierTo(
+              (elX + endX) / 2 - s * 1.5,
+              (elbowY + ulnaEndY) / 2,
+              elX - s * 1.0,
+              elbowY + 3,
+            )
+            ..close();
+      final Path rad =
+          Path()
+            ..moveTo(elX + s * 1.2, elbowY + 4)
+            ..quadraticBezierTo(
+              (elX + endX) / 2 + s * 5.2,
+              (elbowY + ulnaEndY) / 2,
+              endX + s * 3.8,
+              ulnaEndY - 1,
+            )
+            ..lineTo(endX + s * 1.0, ulnaEndY - 1)
+            ..quadraticBezierTo(
+              (elX + endX) / 2 + s * 2.0,
+              (elbowY + ulnaEndY) / 2,
+              elX + s * 4.5,
+              elbowY + 4,
+            )
+            ..close();
+      NaturalBoneRenderer.drawNaturalBone(
+        canvas,
+        ulna,
+        bounds: ulna.getBounds(),
+        isDark: isDark,
+        opacity: boneOpacity,
+        strokeWidth: 0.85,
+      );
+      NaturalBoneRenderer.drawNaturalBone(
+        canvas,
+        rad,
+        bounds: rad.getBounds(),
+        isDark: isDark,
+        opacity: boneOpacity,
+        strokeWidth: 0.85,
+      );
+
+      // Hand bone hints for intact hands
+      if (intact) {
+        final Paint handRay =
+            Paint()
+              ..color = (isDark
+                      ? const Color(0xFFE3D8C3)
+                      : const Color(0xFF9C8B72))
+                  .withValues(alpha: 0.72 * boneOpacity)
+              ..strokeWidth = 1.4
+              ..strokeCap = StrokeCap.round;
+        for (int f = 0; f < 4; f++) {
+          final double dx = -4.0 + f * 2.7;
+          final double fLen = f == 1 ? 26.0 : (f == 3 ? 19.0 : 23.0);
+          canvas.drawLine(
+            Offset(wrX + s * dx, wristY + 4),
+            Offset(wrX + s * (dx + 0.8), wristY + fLen),
+            handRay,
+          );
+        }
+        canvas.drawLine(
+          Offset(wrX + s * 3, wristY + 6),
+          Offset(wrX + s * 10, wristY + 18),
+          handRay,
+        );
+      }
+    }
+
+    drawArm(isLeftSide: !isLeftAffected, isAffected: false, intact: true);
+    drawArm(
+      isLeftSide: isLeftAffected,
+      isAffected: true,
+      intact: isAffectedIntact,
+    );
+  }
+
+  /// Medical-atlas **Transverse (Axial) Plane** trunk cross-section used for
+  /// spinal orthoses (TLSO/LSO/Boston/scoliosis braces).
+  ///
+  /// Displays Anterior (top), Posterior (bottom), Right (left), Left (right),
+  /// sculpted body wall, axial vertebra with spinal canal + spinous/transverse
+  /// processes, ribs/iliac crests, AP/ML caliper lines, and outer circumference.
+  static void drawTransverseTrunkSection(
+    Canvas canvas, {
+    required Size size,
+    required bool hasRibs,
+    required bool isPelvic,
+    required String levelLabel,
+    required bool isDark,
+    required int? activeMetric, // 0=Circ, 1=ML, 2=AP
+    bool showScoliosisVectors = true,
+  }) {
+    final double w = size.width;
+    final double h = size.height;
+    final double cx = w / 2;
+    final double cy = h / 2 + 4;
+    final double rx = math.min(w * 0.31, 128.0);
+    final double ry = math.min(h * 0.28, 72.0);
+    final Color accent =
+        isDark ? const Color(0xFF2BD9A8) : const Color(0xFF205641);
+    final Color subtleInk =
+        isDark ? const Color(0xFF9EB5A8) : const Color(0xFF47584F);
+
+    // 1. Soft axial cross-section trunk outline (wider laterally, flattened posteriorly)
+    final Path bodyWall =
+        Path()
+          ..moveTo(cx, cy - ry)
+          ..cubicTo(
+            cx + rx * 0.78,
+            cy - ry * 0.96,
+            cx + rx,
+            cy - ry * 0.36,
+            cx + rx,
+            cy + ry * 0.08,
+          )
+          ..cubicTo(
+            cx + rx * 0.98,
+            cy + ry * 0.68,
+            cx + rx * 0.56,
+            cy + ry * 1.02,
+            cx,
+            cy + ry * 0.92,
+          )
+          ..cubicTo(
+            cx - rx * 0.56,
+            cy + ry * 1.02,
+            cx - rx * 0.98,
+            cy + ry * 0.68,
+            cx - rx,
+            cy + ry * 0.08,
+          )
+          ..cubicTo(
+            cx - rx,
+            cy - ry * 0.36,
+            cx - rx * 0.78,
+            cy - ry * 0.96,
+            cx,
+            cy - ry,
+          )
+          ..close();
+
+    NaturalBoneRenderer.drawSculptedTissue(
+      canvas,
+      bodyWall,
+      bounds: bodyWall.getBounds(),
+      isDark: isDark,
+      vertical: false,
+    );
+
+    // 2. Curved axial rib arcs (Chest/Xiphoid) or iliac crests (Pelvis)
+    if (hasRibs) {
+      final Paint ribFill =
+          Paint()
+            ..color = (isDark
+                    ? const Color(0xFFDCD0BA)
+                    : const Color(0xFFE7DCCA))
+                .withValues(alpha: 0.78)
+            ..strokeWidth = 5.2
+            ..strokeCap = StrokeCap.round
+            ..style = PaintingStyle.stroke;
+      final Paint ribBorder =
+          Paint()
+            ..color = (isDark
+                    ? const Color(0xFF7D6F5B)
+                    : const Color(0xFF786955))
+                .withValues(alpha: 0.85)
+            ..strokeWidth = 6.8
+            ..strokeCap = StrokeCap.round
+            ..style = PaintingStyle.stroke;
+      for (final double s in <double>[-1.0, 1.0]) {
+        final Path rib =
+            Path()
+              ..moveTo(cx + s * rx * 0.14, cy + ry * 0.52)
+              ..cubicTo(
+                cx + s * rx * 0.84,
+                cy + ry * 0.68,
+                cx + s * rx * 0.90,
+                cy - ry * 0.66,
+                cx + s * rx * 0.12,
+                cy - ry * 0.74,
+              );
+        canvas.drawPath(rib, ribBorder);
+        canvas.drawPath(rib, ribFill);
+      }
+      // Sternum cross-section anteriorly
+      final RRect sternum = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(cx, cy - ry * 0.78),
+          width: rx * 0.24,
+          height: ry * 0.14,
+        ),
+        const Radius.circular(4),
+      );
+      NaturalBoneRenderer.drawNaturalBone(
+        canvas,
+        Path()..addRRect(sternum),
+        bounds: sternum.outerRect,
+        isDark: isDark,
+        vertical: false,
+      );
+    } else if (isPelvic) {
+      for (final double s in <double>[-1.0, 1.0]) {
+        final Path wing =
+            Path()
+              ..moveTo(cx + s * rx * 0.18, cy + ry * 0.42)
+              ..cubicTo(
+                cx + s * rx * 0.72,
+                cy + ry * 0.58,
+                cx + s * rx * 0.88,
+                cy - ry * 0.10,
+                cx + s * rx * 0.70,
+                cy - ry * 0.48,
+              )
+              ..quadraticBezierTo(
+                cx + s * rx * 0.60,
+                cy - ry * 0.34,
+                cx + s * rx * 0.58,
+                cy - ry * 0.04,
+              )
+              ..quadraticBezierTo(
+                cx + s * rx * 0.54,
+                cy + ry * 0.30,
+                cx + s * rx * 0.16,
+                cy + ry * 0.26,
+              )
+              ..close();
+        NaturalBoneRenderer.drawNaturalBone(
+          canvas,
+          wing,
+          bounds: wing.getBounds(),
+          isDark: isDark,
+          vertical: false,
+        );
+      }
+    }
+
+    // 3. Axial vertebra body + spinal canal + transverse & spinous processes (posterior)
+    final double vY = cy + ry * 0.46;
+    final double vr = math.min(rx * 0.17, 22.0);
+    final Path vert =
+        Path()
+          // Kidney-shaped vertebral body
+          ..addOval(
+            Rect.fromCenter(
+              center: Offset(cx, vY - vr * 0.38),
+              width: vr * 1.9,
+              height: vr * 1.35,
+            ),
+          )
+          // Transverse processes
+          ..addRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(
+                center: Offset(cx, vY + vr * 0.24),
+                width: vr * 2.8,
+                height: vr * 0.48,
+              ),
+              const Radius.circular(4),
+            ),
+          )
+          // Posterior spinous process
+          ..addRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(
+                center: Offset(cx, vY + vr * 0.92),
+                width: vr * 0.48,
+                height: vr * 1.15,
+              ),
+              const Radius.circular(3),
+            ),
+          );
+    NaturalBoneRenderer.drawNaturalBone(
+      canvas,
+      vert,
+      bounds: vert.getBounds(),
+      isDark: isDark,
+      vertical: false,
+    );
+    // Spinal canal cavity
+    canvas.drawCircle(
+      Offset(cx, vY + vr * 0.28),
+      vr * 0.28,
+      Paint()
+        ..color = isDark ? const Color(0xFF10201B) : const Color(0xFFDDE5DF),
+    );
+
+    // 4. Optional subtle 3-point scoliosis derotation / rib-hump pressure vectors
+    if (showScoliosisVectors) {
+      final Paint vecPaint =
+          Paint()
+            ..color = const Color(0xFFD97706).withValues(alpha: 0.85)
+            ..strokeWidth = 2.0
+            ..strokeCap = StrokeCap.round;
+      // Right posterolateral rib-hump derotation push arrow
+      final Offset aStart = Offset(cx + rx * 1.10, cy + ry * 0.46);
+      final Offset aEnd = Offset(cx + rx * 0.78, cy + ry * 0.28);
+      canvas.drawLine(aStart, aEnd, vecPaint);
+      canvas.drawLine(aEnd, aEnd.translate(7, -1), vecPaint);
+      canvas.drawLine(aEnd, aEnd.translate(3, 7), vecPaint);
+    }
+
+    // 5. Outer Circumference highlight ring (metric 0)
+    final bool circActive = activeMetric == 0;
+    canvas.drawPath(
+      bodyWall,
+      Paint()
+        ..color = circActive ? accent : accent.withValues(alpha: 0.45)
+        ..strokeWidth = circActive ? 3.2 : 1.6
+        ..style = PaintingStyle.stroke,
+    );
+
+    // 6. ML caliper width line (metric 1)
+    final bool mlActive = activeMetric == 1;
+    final Paint mlPaint =
+        Paint()
+          ..color = mlActive ? accent : subtleInk.withValues(alpha: 0.85)
+          ..strokeWidth = mlActive ? 2.6 : 1.4;
+    canvas.drawLine(Offset(cx - rx - 8, cy), Offset(cx + rx + 8, cy), mlPaint);
+    canvas.drawLine(
+      Offset(cx - rx - 8, cy - 10),
+      Offset(cx - rx - 8, cy + 10),
+      mlPaint,
+    );
+    canvas.drawLine(
+      Offset(cx + rx + 8, cy - 10),
+      Offset(cx + rx + 8, cy + 10),
+      mlPaint,
+    );
+
+    // 7. AP caliper depth line (metric 2)
+    final bool apActive = activeMetric == 2;
+    final Paint apPaint =
+        Paint()
+          ..color = apActive ? accent : subtleInk.withValues(alpha: 0.85)
+          ..strokeWidth = apActive ? 2.6 : 1.4;
+    canvas.drawLine(Offset(cx, cy - ry - 8), Offset(cx, cy + ry + 8), apPaint);
+    canvas.drawLine(
+      Offset(cx - 10, cy - ry - 8),
+      Offset(cx + 10, cy - ry - 8),
+      apPaint,
+    );
+    canvas.drawLine(
+      Offset(cx - 10, cy + ry + 8),
+      Offset(cx + 10, cy + ry + 8),
+      apPaint,
+    );
+
+    // 8. Anatomical orientation labels (Anterior, Posterior, Right, Left)
+    void paintTag(Offset pos, String text, {Color? color, bool bold = false}) {
+      final TextPainter tp = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+            color: color ?? subtleInk,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(pos.dx - tp.width / 2, pos.dy - tp.height / 2));
+    }
+
+    paintTag(
+      Offset(cx, 12),
+      'Anterior  •  $levelLabel',
+      color: accent,
+      bold: true,
+    );
+    paintTag(Offset(cx, h - 12), 'Posterior (Spinous)');
+    paintTag(Offset(20, cy), 'R');
+    paintTag(Offset(w - 20, cy), 'L');
+    paintTag(
+      Offset(cx + rx * 0.45, cy - 10),
+      'ML',
+      color: mlActive ? accent : subtleInk,
+      bold: mlActive,
+    );
+    paintTag(
+      Offset(cx + 16, cy - ry * 0.42),
+      'AP',
+      color: apActive ? accent : subtleInk,
+      bold: apActive,
+    );
+  }
+
+  /// Standing coronal trunk & spine with dynamic **Cobb angle** end-vertebra
+  /// tangent lines responding live to [primaryCobbDeg].
+  static void drawCoronalScoliosisSpine(
+    Canvas canvas, {
+    required Size size,
+    required bool isDark,
+    double? primaryCobbDeg,
+  }) {
+    final double w = size.width;
+    final double h = size.height;
+    final double cx = w / 2;
+    final double topY = h * 0.14;
+    final double iliacY = h * 0.68;
+    final double shoulderHalfW = math.min(w * 0.19, 76.0);
+
+    final Path torso = buildNaturalTorsoContour(
+      centerX: cx,
+      topY: topY,
+      bottomY: h * 0.82,
+      shoulderHalfW: shoulderHalfW,
+    );
+    NaturalBoneRenderer.drawSculptedTissue(
+      canvas,
+      torso,
+      bounds: torso.getBounds(),
+      isDark: isDark,
+      vertical: true,
+    );
+
+    // Paired ribcage arcs
+    final Paint ribPaint =
+        Paint()
+          ..color = (isDark ? const Color(0xFFD8CCB8) : const Color(0xFF7E705D))
+              .withValues(alpha: 0.42)
+          ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke;
+    for (int i = 0; i < 6; i++) {
+      final double ry = h * (0.26 + i * 0.052);
+      final double rw = math.min(w * (0.27 - i * 0.012), 108.0);
+      canvas.drawArc(
+        Rect.fromCenter(center: Offset(cx, ry), width: rw, height: 18),
+        0,
+        math.pi,
+        false,
+        ribPaint,
+      );
+    }
+
+    // Natural pelvis at base
+    drawNaturalPelvis(
+      canvas,
+      center: Offset(cx, iliacY + h * 0.04),
+      width: math.min(w * 0.30, 120.0),
+      height: h * 0.16,
+      isDark: isDark,
+      opacity: 0.86,
+    );
+
+    // Lateral scoliosis curve magnitude driven by entered Primary Cobb angle (°)
+    final double deg = (primaryCobbDeg ?? 18.0).clamp(0.0, 90.0);
+    final double curveAmp = (deg / 45.0) * math.min(w * 0.085, 30.0);
+
+    final List<Offset> centers = <Offset>[];
+    const int count = 11;
+    for (int i = 0; i < count; i++) {
+      final double t = i / (count - 1);
+      final double y = h * (0.18 + t * 0.48);
+      final double x = cx + math.sin(t * math.pi * 1.15) * curveAmp;
+      centers.add(Offset(x, y));
+      drawNaturalVertebra(
+        canvas,
+        center: Offset(x, y),
+        width: math.min(w * 0.055, 20.0),
+        height: h * 0.036,
+        isDark: isDark,
+      );
+    }
+
+    // Draw Cobb angle end-vertebra tangent lines & degree badge
+    final Color cobbColor =
+        isDark ? const Color(0xFFFFB74D) : const Color(0xFFB45309);
+    final Paint cobbPaint =
+        Paint()
+          ..color = cobbColor
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round;
+
+    final Offset sup = centers[1];
+    final Offset inf = centers[7];
+    final double tilt = (deg * math.pi / 180.0) * 0.32;
+    canvas.drawLine(
+      sup.translate(-34 * math.cos(tilt), -34 * math.sin(tilt)),
+      sup.translate(46 * math.cos(tilt), 46 * math.sin(tilt)),
+      cobbPaint,
+    );
+    canvas.drawLine(
+      inf.translate(-34 * math.cos(-tilt), -34 * math.sin(-tilt)),
+      inf.translate(46 * math.cos(-tilt), 46 * math.sin(-tilt)),
+      cobbPaint,
+    );
+
+    final String cobbText =
+        primaryCobbDeg == null
+            ? 'Cobb°'
+            : '${primaryCobbDeg.toStringAsFixed(0)}°';
+    final TextPainter tp = TextPainter(
+      text: TextSpan(
+        text: cobbText,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          color: cobbColor,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(cx + curveAmp + 22, (sup.dy + inf.dy) / 2 - 7));
+  }
 }

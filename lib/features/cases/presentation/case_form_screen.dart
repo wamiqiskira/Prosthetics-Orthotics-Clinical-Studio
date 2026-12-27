@@ -33,6 +33,7 @@ class _CaseFormScreenState extends ConsumerState<CaseFormScreen> {
   final TextEditingController _diagnosisCtrl = TextEditingController();
   final TextEditingController _referralCtrl = TextEditingController();
   final TextEditingController _notesCtrl = TextEditingController();
+  final TextEditingController _customJobCtrl = TextEditingController();
 
   String? _selectedPatientId;
   String _domain = DeviceDomain.prosthetics.value;
@@ -42,6 +43,7 @@ class _CaseFormScreenState extends ConsumerState<CaseFormScreen> {
   String _laterality = Laterality.right.value;
   String _priority = CasePriority.routine.value;
   String? _clinicianId = PatientWorkspaceDefaults.defaultClinicianId;
+  bool _useCustomJobNumber = false;
   final Map<String, String> _designValues = <String, String>{};
   final Map<String, TextEditingController> _designTextCtrls =
       <String, TextEditingController>{};
@@ -62,6 +64,7 @@ class _CaseFormScreenState extends ConsumerState<CaseFormScreen> {
     _diagnosisCtrl.dispose();
     _referralCtrl.dispose();
     _notesCtrl.dispose();
+    _customJobCtrl.dispose();
     for (final TextEditingController c in _designTextCtrls.values) {
       c.dispose();
     }
@@ -77,6 +80,7 @@ class _CaseFormScreenState extends ConsumerState<CaseFormScreen> {
         if (existing != null) {
           _selectedPatientId = existing.patientId;
           _jobNumberPreview = existing.jobNumber;
+          _customJobCtrl.text = existing.jobNumber;
           _domain = existing.domain;
           _region = existing.anatomicalRegion;
           _selectedDeviceId = existing.deviceId;
@@ -173,6 +177,8 @@ class _CaseFormScreenState extends ConsumerState<CaseFormScreen> {
         clinicianId: _clinicianId,
         priority: _priority,
         notes: _notesCtrl.text,
+        customJobNumber:
+            _useCustomJobNumber ? _customJobCtrl.text.trim() : null,
       );
 
       final repo = ref.read(caseRepositoryProvider);
@@ -307,40 +313,101 @@ class _CaseFormScreenState extends ConsumerState<CaseFormScreen> {
                               borderColor: theme.colorScheme.primary.withValues(
                                 alpha: 0.35,
                               ),
-                              child: Row(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
-                                  Icon(
-                                    Icons.assignment_outlined,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: <Widget>[
-                                        Text(
-                                          widget.isEditing
-                                              ? 'Job number (immutable)'
-                                              : 'Auto-assigned job number',
-                                          style: theme.textTheme.bodySmall,
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          _jobNumberPreview ??
-                                              'Select a patient to preview',
-                                          style: theme.textTheme.titleMedium
-                                              ?.copyWith(
-                                                color:
-                                                    theme.colorScheme.primary,
-                                                fontFeatures:
-                                                    AppTypography
-                                                        .tabularFigures,
+                                  Row(
+                                    children: <Widget>[
+                                      Icon(
+                                        Icons.assignment_outlined,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: <Widget>[
+                                            Text(
+                                              _useCustomJobNumber
+                                                  ? 'Custom clinic job number'
+                                                  : widget.isEditing
+                                                  ? 'Current job number'
+                                                  : 'Auto-assigned job number',
+                                              style: theme.textTheme.bodySmall,
+                                            ),
+                                            const SizedBox(height: 2),
+                                            if (!_useCustomJobNumber)
+                                              Text(
+                                                _jobNumberPreview ??
+                                                    'Select a patient to preview',
+                                                style: theme
+                                                    .textTheme
+                                                    .titleMedium
+                                                    ?.copyWith(
+                                                      color:
+                                                          theme
+                                                              .colorScheme
+                                                              .primary,
+                                                      fontFeatures:
+                                                          AppTypography
+                                                              .tabularFigures,
+                                                    ),
                                               ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                      TextButton.icon(
+                                        key: const ValueKey<String>(
+                                          'toggle_custom_job_btn',
+                                        ),
+                                        onPressed: () {
+                                          setState(() {
+                                            _useCustomJobNumber =
+                                                !_useCustomJobNumber;
+                                            if (_useCustomJobNumber &&
+                                                _customJobCtrl.text
+                                                    .trim()
+                                                    .isEmpty &&
+                                                _jobNumberPreview != null) {
+                                              _customJobCtrl.text =
+                                                  _jobNumberPreview!;
+                                            }
+                                          });
+                                        },
+                                        icon: Icon(
+                                          _useCustomJobNumber
+                                              ? Icons.auto_awesome_outlined
+                                              : Icons.edit_outlined,
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          _useCustomJobNumber
+                                              ? 'Use auto job #'
+                                              : 'Custom job #',
+                                        ),
+                                      ),
+                                    ],
                                   ),
+                                  if (_useCustomJobNumber) ...<Widget>[
+                                    const SizedBox(height: 10),
+                                    TextFormField(
+                                      key: const ValueKey<String>(
+                                        'custom_job_input',
+                                      ),
+                                      controller: _customJobCtrl,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Clinic job number *',
+                                        hintText: 'e.g. CLN-2026-042',
+                                      ),
+                                      validator: (String? v) {
+                                        if (!_useCustomJobNumber) return null;
+                                        return (v == null || v.trim().isEmpty)
+                                            ? 'Enter a clinic job number or switch back to auto.'
+                                            : null;
+                                      },
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

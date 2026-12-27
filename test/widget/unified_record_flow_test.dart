@@ -460,4 +460,66 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'toggles custom clinic job number on unified record sheet and persists it offline',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1280, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      try {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: <Override>[
+              appDatabaseProvider.overrideWithValue(db),
+              secureStorageServiceProvider.overrideWithValue(_MemStorage()),
+              connectivityStatusProvider.overrideWith(
+                (ref) => Stream<ConnectivityStatus>.value(
+                  ConnectivityStatus.offline,
+                ),
+              ),
+            ],
+            child: const PoClinicalStudioApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('New record').first);
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 180)),
+        );
+        await tester.pumpAndSettle();
+
+        // Toggle custom job number entry.
+        await tester.tap(
+          find.byKey(const ValueKey<String>('record_toggle_custom_job_btn')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('record_custom_job_input')),
+          'ORTHO-CLINIC-77',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Patient full name *'),
+          'Custom Job Record Patient',
+        );
+
+        await tester.tap(find.text('Save record'));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 240)),
+        );
+        await tester.pumpAndSettle();
+
+        final List<Case> cases = await db.select(db.cases).get();
+        expect(cases.length, 1);
+        expect(cases.first.jobNumber, 'ORTHO-CLINIC-77');
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    },
+  );
 }

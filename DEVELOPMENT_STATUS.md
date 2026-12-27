@@ -1,6 +1,6 @@
 # Development Status — P&O Clinical Studio
 
-_Last updated: 2026-12-26 (**`v1.4.0-beta.4` — Immediate `0ms` ChatGPT SIWC Code Exchange & Zero-Secret Diagnostics**)_
+_Last updated: 2026-12-27 (**`v1.5.0-beta.1` — Custom Job Numbers, Intact Orthotic Models, Transverse Spine & Scoliosis, Upper Limb Overhaul**)_
 
 ## Completed Phases & Milestones
 - **Phase 0–13 (`v1.0.0-rc.1`, `49ca577`):** Full 39-table Drift SQLite + PostgreSQL DDL/RLS/Storage/RPC backend, Patient Management, Cases & Device Library (11 categories, 91 devices), Measurement Engine & 25 `DRAFT` templates, Clinical Docs, Photography & 11-tool Vector Annotation, 3D Anatomy Studio, Auth, 9-step Sync Engine, AI Voice Assistant, Fabrication & Fitting (6 tabs), Offline PDF Reports (13 templates).
@@ -27,14 +27,19 @@ _Last updated: 2026-12-26 (**`v1.4.0-beta.4` — Immediate `0ms` ChatGPT SIWC Co
 - **Immediate `0ms` ChatGPT SIWC Exchange & Zero-Secret Diagnostics (`v1.4.0-beta.4`):**
   - Fires the single-use `authorization_code` POST immediately upon loopback callback receipt (no Custom Tabs foreground wait blocking fresh codes); retries once after waiting for foreground ONLY on pre-connect socket/DNS failures (`response == null`).
   - Added duplicate-tap guard (`_isConnectingChatGpt`), loopback metadata (`scope`, `queryKeys`, `receivedAt`), safe zero-secret `Diag:` error summaries, and real-`HttpServer` + `ResilientHttpClient` wire-byte tests.
+- **Custom Job Numbers, Intact Orthotic Diagrams, Transverse Spine & Scoliosis, Upper Limb Overhaul (`v1.5.0-beta.1`):**
+  - Added optional custom clinic job number toggle on Case Form and Unified Record Sheet with clinic uniqueness validation and audit history.
+  - Upgraded to 9 device-specific `DiagramFamily` profiles (intact feet/hands on orthotics, scoped spans for AFO/KO/KAFO/HKAFO/Upper Limb Orthosis, named clinical landmarks).
+  - Added `TransverseSpinalDiagramPainter` (4 axial levels + AP/ML/Circ + derotation vectors), coronal Cobb-angle spine curve, scoliosis parameters (`deg`/`score` lossless storage), overhauled 2D/3D upper limb & spine models, and `AnatomyCameraPreset.transverse` with auto model selection.
+  - Added `scripts/export_patients_csv.ps1` and gitignored `exports/` + `patients_export_*.csv`.
 
-## Final Verification Results (`v1.4.0-beta.4`)
+## Final Verification Results (`v1.5.0-beta.1`)
 | Check | Result |
 | --- | --- |
 | Secret scan (`lib/` & `android/app/src/`, zero client IDs/secrets) | **PASS** — `0` hardcoded secrets/keys |
 | `flutter analyze` | **PASS** — `No issues found!` |
-| `flutter test --timeout 30s -r expanded` | **PASS** — **`90 passed, 0 failed`** |
+| `flutter test --timeout 30s -r expanded` | **PASS** — **`93 passed, 0 failed`** |
 | `apksigner.bat verify --print-certs` | **PASS** — `upload` keystore (`c917dcd7...f86`) |
-| `flutter build apk --release` (signed cloud + native Google) | **PASS** — **`72.35 MB`** (`75,865,333` bytes) |
-| Signed Cloud APK SHA-256 | `1d95860519678f57a5579d9fb608ef6e1a38ab620325fdd6f00ccd0ac8591f09` |
+| `flutter build apk --release` (signed cloud + native Google) | **PASS** — **`72.63 MB`** (`76,160,301` bytes) |
+| Signed Cloud APK SHA-256 | `d8ef85ae92f4801102dbf3e001a1096b080e8ccf99e6ff58a647cbb0611bbdf6` |
 | Signing Cert SHA-256 (public) | `c917dcd7579f59e73a7ea03b327ce67d8325d2f08b7d4652c7dc80a42f748f86` |

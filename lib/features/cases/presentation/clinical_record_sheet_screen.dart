@@ -86,6 +86,8 @@ class _ClinicalRecordSheetScreenState
   final TextEditingController _pmhCtrl = TextEditingController();
   final TextEditingController _poHistCtrl = TextEditingController();
   final TextEditingController _goalsCtrl = TextEditingController();
+  final TextEditingController _customJobCtrl = TextEditingController();
+  bool _useCustomJobNumber = false;
   DateTime? _dob;
   PatientSex? _sex;
   bool _consentData = true;
@@ -117,6 +119,8 @@ class _ClinicalRecordSheetScreenState
   String? _jobNumber;
   String? _patientNumber;
   final Map<String, double> _diagramValuesMm = <String, double>{};
+  final Set<String> _angleMeasurementKeys = <String>{};
+  final Set<String> _scoreMeasurementKeys = <String>{};
   final Map<String, _PendingDiagramEntry> _dirtyEntries =
       <String, _PendingDiagramEntry>{};
   final Map<String, String> _existingMeasurementIds = <String, String>{};
@@ -152,6 +156,7 @@ class _ClinicalRecordSheetScreenState
     _pmhCtrl.dispose();
     _poHistCtrl.dispose();
     _goalsCtrl.dispose();
+    _customJobCtrl.dispose();
     super.dispose();
   }
 
@@ -196,6 +201,7 @@ class _ClinicalRecordSheetScreenState
         _existingPatientId = p?.id;
         _patientNumber = p?.patientNumber;
         _jobNumber = c.jobNumber;
+        _customJobCtrl.text = c.jobNumber;
         _nameCtrl.text = p?.fullName ?? '';
         _phoneCtrl.text = p?.mobileNumber ?? '';
         _allergyCtrl.text = p?.allergies ?? '';
@@ -232,11 +238,20 @@ class _ClinicalRecordSheetScreenState
               '${m.laterality.toLowerCase()}::${m.measurementName}';
           _existingMeasurementIds[k] = m.id;
           if (m.numericValue != null) {
-            _diagramValuesMm[k] = UnitConverter.convert(
-              value: m.numericValue!,
-              fromUnit: m.canonicalUnit,
-              toUnit: 'mm',
-            );
+            final String canon = m.canonicalUnit.trim().toLowerCase();
+            if (canon == 'deg') {
+              _angleMeasurementKeys.add(k);
+              _diagramValuesMm[k] = m.numericValue!;
+            } else if (canon == 'score' || canon == 'grade') {
+              _scoreMeasurementKeys.add(k);
+              _diagramValuesMm[k] = m.numericValue!;
+            } else {
+              _diagramValuesMm[k] = UnitConverter.convert(
+                value: m.numericValue!,
+                fromUnit: m.canonicalUnit,
+                toUnit: 'mm',
+              );
+            }
           }
         }
 
@@ -321,13 +336,24 @@ class _ClinicalRecordSheetScreenState
     required double? numericValue,
   }) {
     final String k = '${side.toLowerCase()}::$measurementName';
+    final String lowerUnit = unit.trim().toLowerCase();
+    final bool isAngle = lowerUnit == 'deg';
+    final bool isScore = lowerUnit == 'score' || lowerUnit == 'grade';
     setState(() {
+      if (isAngle) {
+        _angleMeasurementKeys.add(k);
+      } else if (isScore) {
+        _scoreMeasurementKeys.add(k);
+      }
       if (numericValue != null) {
-        _diagramValuesMm[k] = UnitConverter.convert(
-          value: numericValue,
-          fromUnit: unit,
-          toUnit: 'mm',
-        );
+        _diagramValuesMm[k] =
+            (isAngle || isScore)
+                ? numericValue
+                : UnitConverter.convert(
+                  value: numericValue,
+                  fromUnit: unit,
+                  toUnit: 'mm',
+                );
       } else {
         _diagramValuesMm.remove(k);
       }
@@ -444,6 +470,8 @@ class _ClinicalRecordSheetScreenState
         technicianId: baseCase?.technicianId,
         priority: baseCase?.priority ?? CasePriority.routine.value,
         notes: baseCase?.notes,
+        customJobNumber:
+            _useCustomJobNumber ? _customJobCtrl.text.trim() : null,
       );
 
       String caseId;
@@ -454,6 +482,7 @@ class _ClinicalRecordSheetScreenState
           data: caseData,
         );
         _loadedCase = existing;
+        _jobNumber = existing.jobNumber;
         if (existing.status != _status.value) {
           _loadedCase = await db.casesDao.transitionCaseStatus(
             caseId: caseId,
@@ -474,7 +503,7 @@ class _ClinicalRecordSheetScreenState
         }
       }
 
-      // Persist every entered anatomical diagram measurement losslessly (canonical mm).
+      // Persist every entered anatomical diagram measurement losslessly (canonical mm / deg / score).
       final List<MapEntry<String, _PendingDiagramEntry>> pending =
           _dirtyEntries.entries.toList();
       for (final MapEntry<String, _PendingDiagramEntry> item in pending) {
@@ -483,6 +512,11 @@ class _ClinicalRecordSheetScreenState
             !_existingMeasurementIds.containsKey(item.key)) {
           continue;
         }
+        final String lowerUnit = e.unit.trim().toLowerCase();
+        final String canonical =
+            (lowerUnit == 'deg' || lowerUnit == 'score' || lowerUnit == 'grade')
+                ? lowerUnit
+                : 'mm';
         final Measurement saved = await db.measurementsDao
             .saveMeasurementAtomic(
               MeasurementEntryInput(
@@ -492,7 +526,7 @@ class _ClinicalRecordSheetScreenState
                 measurementName: e.name,
                 measurementType: e.type.value,
                 numericValueDisplay: e.numericValue,
-                canonicalUnit: 'mm',
+                canonicalUnit: canonical,
                 displayUnit: e.unit,
                 laterality: e.side,
                 anatomicalRegion: _region,
@@ -594,6 +628,14 @@ class _ClinicalRecordSheetScreenState
       }
       setState(() {});
       return caseId;
+    } on ArgumentError catch (err) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(err.message.toString())));
+      }
+      return null;
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -609,7 +651,8 @@ class _ClinicalRecordSheetScreenState
         .createAnnotationAtomic(
           caseId: caseId,
           modelId:
-              _diagramFamily == DiagramFamily.upperLimbProsthetic
+              (_diagramFamily == DiagramFamily.upperLimbProsthetic ||
+                      _diagramFamily == DiagramFamily.upperLimbOrthotic)
                   ? 'upper_limb'
                   : _diagramFamily == DiagramFamily.spinalOrthotic
                   ? 'spine'
@@ -869,6 +912,105 @@ class _ClinicalRecordSheetScreenState
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
+                                const SizedBox(height: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.primaryContainer
+                                        .withValues(alpha: 0.45),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: theme.colorScheme.primary
+                                          .withValues(alpha: 0.25),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Row(
+                                        children: <Widget>[
+                                          Icon(
+                                            Icons.tag_rounded,
+                                            size: 16,
+                                            color: theme.colorScheme.primary,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              _useCustomJobNumber
+                                                  ? 'Custom clinic job number'
+                                                  : 'Job #: ${_jobNumber ?? 'Auto (PO-YYYY-NNNNNN-NN)'}',
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w700,
+                                                    color:
+                                                        theme
+                                                            .colorScheme
+                                                            .primary,
+                                                    fontFeatures:
+                                                        AppTypography
+                                                            .tabularFigures,
+                                                  ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          TextButton.icon(
+                                            key: const ValueKey<String>(
+                                              'record_toggle_custom_job_btn',
+                                            ),
+                                            style: TextButton.styleFrom(
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                            ),
+                                            onPressed: () {
+                                              setState(() {
+                                                _useCustomJobNumber =
+                                                    !_useCustomJobNumber;
+                                                if (_useCustomJobNumber &&
+                                                    _customJobCtrl.text
+                                                        .trim()
+                                                        .isEmpty &&
+                                                    _jobNumber != null) {
+                                                  _customJobCtrl.text =
+                                                      _jobNumber!;
+                                                }
+                                              });
+                                            },
+                                            icon: Icon(
+                                              _useCustomJobNumber
+                                                  ? Icons.auto_awesome_outlined
+                                                  : Icons.edit_outlined,
+                                              size: 14,
+                                            ),
+                                            label: Text(
+                                              _useCustomJobNumber
+                                                  ? 'Use auto'
+                                                  : 'Custom job #',
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (_useCustomJobNumber) ...<Widget>[
+                                        const SizedBox(height: 6),
+                                        TextField(
+                                          key: const ValueKey<String>(
+                                            'record_custom_job_input',
+                                          ),
+                                          controller: _customJobCtrl,
+                                          decoration: const InputDecoration(
+                                            isDense: true,
+                                            labelText: 'Clinic job number',
+                                            hintText: 'e.g. CLN-2026-042',
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
                                 const SizedBox(height: 10),
                                 if (_allPatients.isNotEmpty &&
                                     _activeCaseId == null) ...<Widget>[
@@ -1004,12 +1146,45 @@ class _ClinicalRecordSheetScreenState
                                       ],
                                       selected: <String>{_domain},
                                       onSelectionChanged: (Set<String> s) {
+                                        final String nextDomain = s.first;
                                         setState(() {
-                                          _domain = s.first;
+                                          _domain = nextDomain;
+                                          Device? matchDev;
+                                          final String preferredId =
+                                              nextDomain == 'orthotics'
+                                                  ? 'dev-orth-fa-solid-afo'
+                                                  : 'dev-pros-ll-bk';
+                                          for (final Device d in _allDevices) {
+                                            if (d.id == preferredId) {
+                                              matchDev = d;
+                                              break;
+                                            }
+                                          }
+                                          if (matchDev == null) {
+                                            for (final Device d
+                                                in _allDevices) {
+                                              final DeviceCategory? cat =
+                                                  _categoriesById[d.categoryId];
+                                              if (cat?.domain == nextDomain) {
+                                                matchDev = d;
+                                                break;
+                                              }
+                                            }
+                                          }
+                                          if (matchDev != null) {
+                                            _deviceId = matchDev.id;
+                                            final DeviceCategory? cat =
+                                                _categoriesById[matchDev
+                                                    .categoryId];
+                                            if (cat != null) {
+                                              _region = cat.anatomicalRegion;
+                                            }
+                                          }
                                           _diagramFamily =
                                               DiagramFamily.fromCase(
                                                 domain: _domain,
                                                 anatomicalRegion: _region,
+                                                deviceName: matchDev?.name,
                                               );
                                         });
                                       },
@@ -1302,14 +1477,22 @@ class _ClinicalRecordSheetScreenState
                                                 : '';
                                         final String label =
                                             parts.length > 1 ? parts[1] : e.key;
-                                        final String inVal =
-                                            UnitConverter.formatValue(
-                                              UnitConverter.convert(
-                                                value: e.value,
-                                                fromUnit: 'mm',
-                                                toUnit: 'in',
-                                              ),
+                                        final bool isAngle =
+                                            _angleMeasurementKeys.contains(
+                                              e.key,
                                             );
+                                        final bool isScore =
+                                            _scoreMeasurementKeys.contains(
+                                              e.key,
+                                            );
+                                        final String displayText =
+                                            isAngle
+                                                ? '${UnitConverter.formatValue(e.value)}°'
+                                                : isScore
+                                                ? UnitConverter.formatValue(
+                                                  e.value,
+                                                )
+                                                : '${UnitConverter.formatValue(UnitConverter.convert(value: e.value, fromUnit: 'mm', toUnit: 'in'))} in';
                                         return ActionChip(
                                           visualDensity: VisualDensity.compact,
                                           onPressed:
@@ -1322,7 +1505,7 @@ class _ClinicalRecordSheetScreenState
                                                   )
                                                   : null,
                                           label: Text(
-                                            '$label ($sideTag): $inVal in',
+                                            '$label ($sideTag): $displayText',
                                             style: theme.textTheme.bodySmall
                                                 ?.copyWith(
                                                   fontFeatures:

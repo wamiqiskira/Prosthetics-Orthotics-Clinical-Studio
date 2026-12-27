@@ -607,11 +607,29 @@ class CasesDao extends DatabaseAccessor<AppDatabase> with _$CasesDaoMixin {
 
       final DateTime now = DateTime.now().toUtc();
       final DateTime regDate = (data.registrationDate ?? now).toUtc();
-      final int seq = await nextCaseSequenceForPatient(patient.id);
-      final String jobNumber = _idGenerator.formatJobNumber(
-        patientNumber: patient.patientNumber,
-        caseSequence: seq,
-      );
+      final String? requestedCustomJob = _cleanNullable(data.customJobNumber);
+      final String jobNumber;
+      if (requestedCustomJob != null) {
+        final Case? duplicate =
+            await (select(cases)..where(
+              (t) =>
+                  t.clinicId.equals(patient.clinicId) &
+                  t.jobNumber.equals(requestedCustomJob) &
+                  t.deletedAt.isNull(),
+            )).getSingleOrNull();
+        if (duplicate != null) {
+          throw ArgumentError(
+            'Job number "$requestedCustomJob" already exists in this clinic.',
+          );
+        }
+        jobNumber = requestedCustomJob;
+      } else {
+        final int seq = await nextCaseSequenceForPatient(patient.id);
+        jobNumber = _idGenerator.formatJobNumber(
+          patientNumber: patient.patientNumber,
+          caseSequence: seq,
+        );
+      }
       final String caseId = _idGenerator.newUuid();
 
       String? snapshotName = _cleanNullable(data.deviceNameSnapshot);
@@ -720,6 +738,28 @@ class CasesDao extends DatabaseAccessor<AppDatabase> with _$CasesDaoMixin {
       final DateTime now = DateTime.now().toUtc();
       final int nextRevision = existing.revision + 1;
 
+      final String? requestedCustomJob = _cleanNullable(data.customJobNumber);
+      String effectiveJobNumber = existing.jobNumber;
+      final bool jobNumberChanged =
+          requestedCustomJob != null &&
+          requestedCustomJob != existing.jobNumber;
+      if (jobNumberChanged) {
+        final Case? duplicate =
+            await (select(cases)..where(
+              (t) =>
+                  t.clinicId.equals(existing.clinicId) &
+                  t.jobNumber.equals(requestedCustomJob) &
+                  t.id.isNotValue(caseId) &
+                  t.deletedAt.isNull(),
+            )).getSingleOrNull();
+        if (duplicate != null) {
+          throw ArgumentError(
+            'Job number "$requestedCustomJob" already exists in this clinic.',
+          );
+        }
+        effectiveJobNumber = requestedCustomJob;
+      }
+
       String? snapshotName = _cleanNullable(data.deviceNameSnapshot);
       if (data.deviceId != null && data.deviceId!.isNotEmpty) {
         if (data.deviceId != existing.deviceId || snapshotName == null) {
@@ -737,6 +777,10 @@ class CasesDao extends DatabaseAccessor<AppDatabase> with _$CasesDaoMixin {
 
       await (update(cases)..where((t) => t.id.equals(caseId))).write(
         CasesCompanion(
+          jobNumber:
+              jobNumberChanged
+                  ? Value<String>(effectiveJobNumber)
+                  : const Value<String>.absent(),
           domain: Value<String>(data.domain),
           anatomicalRegion: Value<String>(data.anatomicalRegion),
           deviceId: Value<String?>(_cleanNullable(data.deviceId)),
@@ -765,7 +809,19 @@ class CasesDao extends DatabaseAccessor<AppDatabase> with _$CasesDaoMixin {
           entityType: 'cases',
           entityId: caseId,
           action: 'update',
-          summary: 'Updated case details for ${existing.jobNumber}',
+          summary:
+              jobNumberChanged
+                  ? 'Updated job number ${existing.jobNumber} -> $effectiveJobNumber'
+                  : 'Updated case details for ${existing.jobNumber}',
+          diffJson:
+              jobNumberChanged
+                  ? Value<String?>(
+                    jsonEncode(<String, Object?>{
+                      'previous_job_number': existing.jobNumber,
+                      'job_number': effectiveJobNumber,
+                    }),
+                  )
+                  : const Value<String?>.absent(),
           createdAt: Value<DateTime>(now),
         ),
       );
@@ -781,6 +837,7 @@ class CasesDao extends DatabaseAccessor<AppDatabase> with _$CasesDaoMixin {
           payloadJson: Value<String>(
             jsonEncode(<String, Object?>{
               'id': caseId,
+              if (jobNumberChanged) 'job_number': effectiveJobNumber,
               'revision': nextRevision,
             }),
           ),

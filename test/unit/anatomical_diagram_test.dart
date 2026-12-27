@@ -4,7 +4,7 @@ import 'package:po_clinical_studio/features/measurements/presentation/anatomical
 
 void main() {
   test(
-    'DiagramFamily auto-resolves correctly across P&O device categories',
+    'DiagramFamily auto-resolves correctly across all 9 P&O device families',
     () {
       expect(
         DiagramFamily.fromCase(
@@ -36,7 +36,39 @@ void main() {
           anatomicalRegion: 'lower_limb',
           deviceName: 'Solid AFO',
         ),
-        DiagramFamily.lowerLimbOrthotic,
+        DiagramFamily.afoOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'lower_limb',
+          deviceName: 'Hinged Knee Brace (KO)',
+        ),
+        DiagramFamily.koOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'lower_limb',
+          deviceName: 'Locked KAFO',
+        ),
+        DiagramFamily.kafoOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'lower_limb',
+          deviceName: 'HKAFO / RGO',
+        ),
+        DiagramFamily.hkafoOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'upper_limb',
+          deviceName: 'WHO Wrist cock-up splint',
+        ),
+        DiagramFamily.upperLimbOrthotic,
       );
       expect(
         DiagramFamily.fromCase(
@@ -45,6 +77,34 @@ void main() {
           deviceName: 'TLSO Boston Brace',
         ),
         DiagramFamily.spinalOrthotic,
+      );
+    },
+  );
+
+  test(
+    'orthotic stations use named clinical landmarks while prosthetic stations use step offsets',
+    () {
+      final afo = buildCircumferenceStations(
+        family: DiagramFamily.afoOrthotic,
+        step: StationStepPreset.oneInch,
+        count: 7,
+      );
+      expect(afo.first.offsetLabel, '2cm < Fib head');
+      expect(afo[4].offsetLabel, 'Across malleoli');
+      expect(afo.last.offsetLabel, 'Forefoot (MTH)');
+      expect(DiagramFamily.afoOrthotic.isOrthotic, isTrue);
+      expect(DiagramFamily.spinalOrthotic.isTransverseSpinal, isTrue);
+      expect(DiagramFamily.bkProsthetic.isOrthotic, isFalse);
+
+      final kafo = buildCircumferenceStations(
+        family: DiagramFamily.kafoOrthotic,
+        step: StationStepPreset.oneInch,
+        count: 7,
+      );
+      expect(kafo.first.offsetLabel, 'Ischial / Prox thigh');
+      expect(
+        DiagramFamily.kafoOrthotic.diameterSpecs.map((d) => d.label),
+        contains('Across ischial tuberosity ML'),
       );
     },
   );

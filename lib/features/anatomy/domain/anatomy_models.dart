@@ -30,6 +30,7 @@ enum AnatomyCameraPreset {
   posterior('posterior', 'Posterior', math.pi, 0.0),
   medial('medial', 'Medial', -math.pi / 2, 0.05),
   lateral('lateral', 'Lateral', math.pi / 2, 0.05),
+  transverse('transverse', 'Transverse', 0.0, 1.48),
   reset('reset', 'Reset', 0.3, 0.12);
 
   const AnatomyCameraPreset(this.value, this.label, this.yaw, this.pitch);
@@ -95,7 +96,7 @@ class AnatomyCameraState {
   }) {
     return AnatomyCameraState(
       yaw: yaw ?? this.yaw,
-      pitch: (pitch ?? this.pitch).clamp(-1.35, 1.35),
+      pitch: (pitch ?? this.pitch).clamp(-1.55, 1.55),
       zoom: (zoom ?? this.zoom).clamp(0.55, 3.2),
       panX: (panX ?? this.panX).clamp(-260.0, 260.0),
       panY: (panY ?? this.panY).clamp(-260.0, 260.0),

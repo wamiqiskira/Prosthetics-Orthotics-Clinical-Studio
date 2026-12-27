@@ -42,16 +42,25 @@ void main() {
     final spineBones = ProceduralAnatomyMesh.bonesFor(AnatomyModelId.spine);
     expect(
       spineBones.where((b) => b.kind == AnatomyBoneKind.vertebra).length,
-      greaterThanOrEqualTo(10),
+      greaterThanOrEqualTo(14),
     );
     expect(
       spineBones.where((b) => b.kind == AnatomyBoneKind.rib).length,
-      greaterThanOrEqualTo(12),
+      greaterThanOrEqualTo(20),
+    );
+    expect(
+      upperNames,
+      containsAll(<String>[
+        'Scapula blade',
+        'Carpal arch',
+        'Thumb ray',
+        'Middle ray',
+      ]),
     );
   });
 
   test(
-    'Anatomical 2D painters render all 5 families in light/dark & left/right cleanly',
+    'Anatomical 2D painters render all 9 families and transverse spinal sections in light/dark & left/right cleanly',
     () {
       for (final DiagramFamily fam in DiagramFamily.values) {
         final stations = buildCircumferenceStations(
@@ -77,45 +86,65 @@ void main() {
               activeFieldIndex: 0,
               filledIndices: const <int>{0, 2},
               isDark: isDark,
+              primaryCobbDeg: fam.isTransverseSpinal ? 28.0 : null,
             ).paint(canvas, const Size(360, 276));
             final ui.Picture pic = rec.endRecording();
             pic.dispose();
           }
         }
       }
+
+      for (final TransverseSpinalLevel lvl in TransverseSpinalLevel.values) {
+        for (final bool isDark in <bool>[false, true]) {
+          final ui.PictureRecorder rec = ui.PictureRecorder();
+          final Canvas canvas = Canvas(rec);
+          TransverseSpinalDiagramPainter(
+            level: lvl,
+            isDark: isDark,
+            activeMetric: 1,
+          ).paint(canvas, const Size(380, 210));
+          rec.endRecording().dispose();
+        }
+      }
     },
   );
 
   test(
-    'Anatomy3dPainter renders all 8 models across all 3 display modes cleanly',
+    'Anatomy3dPainter renders all 8 models across all 3 display modes and transverse camera cleanly',
     () {
+      final List<AnatomyCameraState> cameras = <AnatomyCameraState>[
+        const AnatomyCameraState(yaw: 0.45, pitch: 0.18),
+        AnatomyCameraState.fromPreset(AnatomyCameraPreset.transverse),
+      ];
       for (final AnatomyModelId id in AnatomyModelId.values) {
         for (final AnatomyDisplayMode mode in AnatomyDisplayMode.values) {
-          for (final bool isDark in <bool>[false, true]) {
-            final ui.PictureRecorder rec = ui.PictureRecorder();
-            final Canvas canvas = Canvas(rec);
-            Anatomy3dPainter(
-              modelId: id,
-              camera: const AnatomyCameraState(yaw: 0.45, pitch: 0.18),
-              landmarks: const <RenderedLandmark>[
-                RenderedLandmark(
-                  id: 'lm-1',
-                  code: 'MPT',
-                  label: 'Mid-patellar tendon',
-                  position: Vec3(0.14, 0.0, 0.08),
-                  laterality: 'right',
-                  isHighlighted: true,
-                ),
-              ],
-              paths: const <RenderedAnatomyPath>[],
-              showLandmarks: true,
-              sideFilter: 'all',
-              isDark: isDark,
-              displayMode: mode,
-              circumferencePlaneY: 0.1,
-            ).paint(canvas, const Size(420, 420));
-            final ui.Picture pic = rec.endRecording();
-            pic.dispose();
+          for (final AnatomyCameraState cam in cameras) {
+            for (final bool isDark in <bool>[false, true]) {
+              final ui.PictureRecorder rec = ui.PictureRecorder();
+              final Canvas canvas = Canvas(rec);
+              Anatomy3dPainter(
+                modelId: id,
+                camera: cam,
+                landmarks: const <RenderedLandmark>[
+                  RenderedLandmark(
+                    id: 'lm-1',
+                    code: 'MPT',
+                    label: 'Mid-patellar tendon',
+                    position: Vec3(0.14, 0.0, 0.08),
+                    laterality: 'right',
+                    isHighlighted: true,
+                  ),
+                ],
+                paths: const <RenderedAnatomyPath>[],
+                showLandmarks: true,
+                sideFilter: 'all',
+                isDark: isDark,
+                displayMode: mode,
+                circumferencePlaneY: 0.1,
+              ).paint(canvas, const Size(420, 420));
+              final ui.Picture pic = rec.endRecording();
+              pic.dispose();
+            }
           }
         }
       }

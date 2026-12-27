@@ -46,6 +46,7 @@ class _AnatomyStudioScreenState extends ConsumerState<AnatomyStudioScreen> {
   String? _connectStartLandmarkId;
   bool _placeCustomMode = false;
   bool _seeded = false;
+  bool _autoSelectedModel = false;
 
   @override
   void initState() {
@@ -266,6 +267,52 @@ class _AnatomyStudioScreenState extends ConsumerState<AnatomyStudioScreen> {
               ),
             ),
           );
+        }
+
+        if (!_autoSelectedModel && widget.initialModelId == null) {
+          _autoSelectedModel = true;
+          final String reg =
+              caseItem.clinicalCase.anatomicalRegion.toLowerCase();
+          final String dev =
+              (caseItem.clinicalCase.deviceNameSnapshot ?? '').toLowerCase();
+          AnatomyModelId autoModel = AnatomyModelId.lowerLimb;
+          if (reg == 'spine_trunk' ||
+              dev.contains('tlso') ||
+              dev.contains('lso') ||
+              dev.contains('scoliosis') ||
+              dev.contains('boston')) {
+            autoModel = AnatomyModelId.spine;
+          } else if (reg == 'upper_limb') {
+            autoModel =
+                (dev.contains('who') ||
+                        dev.contains('hand') ||
+                        dev.contains('wrist') ||
+                        dev.contains('thumb') ||
+                        dev.contains('finger'))
+                    ? AnatomyModelId.hand
+                    : AnatomyModelId.upperLimb;
+          } else if (dev.contains('hkafo') ||
+              dev.contains('hip') ||
+              dev.contains('rgo')) {
+            autoModel = AnatomyModelId.pelvis;
+          } else if (dev.contains('fo') &&
+              !dev.contains('afo') &&
+              !dev.contains('kafo')) {
+            autoModel = AnatomyModelId.foot;
+          }
+          if (autoModel != _modelId) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                setState(() {
+                  _modelId = autoModel;
+                  if (autoModel == AnatomyModelId.spine) {
+                    _showPlane = true;
+                    _planeY = 0.08;
+                  }
+                });
+              }
+            });
+          }
         }
 
         final List<AnatomicalLandmark> landmarks =
