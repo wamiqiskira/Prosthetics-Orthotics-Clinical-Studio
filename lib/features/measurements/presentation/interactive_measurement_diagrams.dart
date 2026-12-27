@@ -6,8 +6,10 @@ import '../../../core/constants/clinical_constants.dart';
 import '../../../core/utilities/unit_converter.dart';
 import '../../../core/widgets/clinical_card.dart';
 import '../../../shared/themes/app_typography.dart';
+import '../../cases/presentation/widgets/searchable_device_field.dart';
 import '../domain/anatomical_diagram_models.dart';
 import 'anatomical_diagram_painter.dart';
+import 'clinical_sheet_diagram_painter.dart';
 
 /// Callback emitting a single measurement change from any anatomical diagram pill.
 typedef DiagramValueChanged =
@@ -324,23 +326,64 @@ class _InteractiveMeasurementDiagramsState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // Compact diagram control ribbon: family, unit, step spacing, and side
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        // Compact model selector header bar (replaces cramped 31-chip strip)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: theme.colorScheme.outline),
+          ),
           child: Row(
-            children:
-                DiagramFamily.values
-                    .map(
-                      (DiagramFamily fam) => Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          label: Text(fam.shortLabel),
-                          selected: widget.family == fam,
-                          onSelected: (_) => widget.onFamilyChanged(fam),
-                        ),
+            children: <Widget>[
+              Icon(
+                widget.family.isTransverseSpinal
+                    ? Icons.straighten_rounded
+                    : widget.family.isOrthotic
+                    ? Icons.accessibility_new_rounded
+                    : Icons.medical_services_outlined,
+                size: 18,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      widget.family.shortLabel,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
-                    )
-                    .toList(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      '${widget.family.group.label} • 3D: ${widget.family.preferred3dModel.label}',
+                      style: theme.textTheme.bodySmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              TextButton.icon(
+                key: const ValueKey<String>('change_diagram_model_btn'),
+                onPressed: () async {
+                  final DiagramFamily? picked =
+                      await showClinicalModelPickerSheet(
+                        context,
+                        current: widget.family,
+                        title: 'Select anatomical measurement model',
+                      );
+                  if (picked != null) {
+                    widget.onFamilyChanged(picked);
+                  }
+                },
+                icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                label: Text('Change (${DiagramFamily.values.length})'),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 10),
@@ -358,7 +401,8 @@ class _InteractiveMeasurementDiagramsState
               selected: <String>{_unit},
               onSelectionChanged: (Set<String> s) => _switchUnit(s.first),
             ),
-            if (!widget.family.isTransverseSpinal)
+            if (widget.family.hasHorizontalTube &&
+                widget.family.defaultStationLabels.isEmpty)
               SegmentedButton<StationStepPreset>(
                 segments:
                     StationStepPreset.values
@@ -386,10 +430,11 @@ class _InteractiveMeasurementDiagramsState
         ),
         const SizedBox(height: 14),
 
-        // 1. Transverse Plane Axial Cross-Section (Spine) OR Wireframe Sheet
+        // 1. Transverse Plane Axial Cross-Section (Spine) OR Horizontal Limb Tube
+        //    (Hidden for non-tube devices like HD, SD, Finger, Partial Hand, FO, CO, CTO, Halo-Vest!)
         if (widget.family.isTransverseSpinal)
           _buildTransverseSpinalCard(context, theme, isDark)
-        else
+        else if (widget.family.hasHorizontalTube)
           ClinicalCard(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
             child: Column(
@@ -590,9 +635,10 @@ class _InteractiveMeasurementDiagramsState
               ],
             ),
           ),
-        const SizedBox(height: 14),
+        if (widget.family.isTransverseSpinal || widget.family.hasHorizontalTube)
+          const SizedBox(height: 14),
 
-        // 2. Anatomical Longitudinal Sound vs Affected Sheet + Live Deltas
+        // 2. Clean Technical Clinical Reference Diagram (matching the 5 reference sheets)
         ClinicalCard(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -606,9 +652,11 @@ class _InteractiveMeasurementDiagramsState
               ),
               const SizedBox(height: 2),
               Text(
-                'Enter Sound and Affected vertical heights directly beside the brackets ($_unit).',
+                'Enter Height / Length and Circumference values matching the reference diagram ($_unit).',
                 style: theme.textTheme.bodySmall,
               ),
+              const SizedBox(height: 8),
+              const ClinicalMeasurementKeyBar(),
               const SizedBox(height: 12),
               LayoutBuilder(
                 builder: (BuildContext context, BoxConstraints c) {
@@ -726,6 +774,51 @@ class _InteractiveMeasurementDiagramsState
                 ),
               ],
               const Divider(height: 24),
+              // Named Tape Circumference inputs for non-tube models (HD, SD, Partial Hand, Finger, FO, CO, CTO, Halo-Vest, etc.)
+              if (!widget.family.hasHorizontalTube &&
+                  !widget.family.isTransverseSpinal &&
+                  widget.family.defaultStationLabels.isNotEmpty) ...<Widget>[
+                Text(
+                  'Circumferences (Tape • $_unit)',
+                  style: theme.textTheme.titleSmall,
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children:
+                      widget.family.defaultStationLabels.asMap().entries.map((
+                        MapEntry<int, String> entry,
+                      ) {
+                        final String mName =
+                            '${widget.family.shortLabel} Circ @ ${entry.value}';
+                        final bool filled = widget.valuesByKey.containsKey(
+                          _keyFor(mName, _activeSide),
+                        );
+                        return _DiagramPillInput(
+                          key: ValueKey<String>('non_tube_circ_${entry.key}'),
+                          label: entry.value,
+                          unit: _unit,
+                          width: 142,
+                          controller: _ctrlFor(mName, _activeSide),
+                          isActive: false,
+                          isFilled: filled,
+                          readOnly: widget.readOnly,
+                          onFocusChange: (_) {},
+                          onChanged:
+                              (String v) => _emitValue(
+                                measurementName: mName,
+                                type: MeasurementType.circumference,
+                                method: MeasurementMethod.measuringTape,
+                                side: _activeSide,
+                                rawText: v,
+                              ),
+                        );
+                      }).toList(),
+                ),
+                const SizedBox(height: 12),
+                const Divider(height: 16),
+              ],
               if (widget.family.isTransverseSpinal) ...<Widget>[
                 Text(
                   'Scoliosis clinical parameters (Cobb, ATR, Risser)',

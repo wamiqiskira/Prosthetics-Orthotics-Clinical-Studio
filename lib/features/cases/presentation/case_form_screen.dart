@@ -11,9 +11,11 @@ import '../../../core/widgets/offline_status_banner.dart';
 import '../../../database/daos/patients_dao.dart';
 import '../../../database/database.dart';
 import '../../../shared/themes/app_typography.dart';
+import '../../measurements/domain/anatomical_diagram_models.dart';
 import '../../patients/presentation/patient_providers.dart';
 import '../domain/case_form_data.dart';
 import 'case_providers.dart';
+import 'widgets/searchable_device_field.dart';
 
 /// Create / edit clinical case screen with dynamic device design attributes.
 class CaseFormScreen extends ConsumerStatefulWidget {
@@ -39,7 +41,9 @@ class _CaseFormScreenState extends ConsumerState<CaseFormScreen> {
   String _domain = DeviceDomain.prosthetics.value;
   String _region = AnatomicalRegion.lowerLimb.value;
   String? _selectedDeviceId;
+  String? _customDeviceName;
   String? _existingDeviceSnapshot;
+  DiagramFamily _diagramFamily = DiagramFamily.bkProsthetic;
   String _laterality = Laterality.right.value;
   String _priority = CasePriority.routine.value;
   String? _clinicianId = PatientWorkspaceDefaults.defaultClinicianId;
@@ -85,6 +89,11 @@ class _CaseFormScreenState extends ConsumerState<CaseFormScreen> {
           _region = existing.anatomicalRegion;
           _selectedDeviceId = existing.deviceId;
           _existingDeviceSnapshot = existing.deviceNameSnapshot;
+          if (_selectedDeviceId == null &&
+              existing.deviceNameSnapshot != null &&
+              existing.deviceNameSnapshot!.trim().isNotEmpty) {
+            _customDeviceName = existing.deviceNameSnapshot!.trim();
+          }
           _laterality = existing.laterality;
           _priority = existing.priority;
           _clinicianId = existing.clinicianId;
@@ -102,6 +111,12 @@ class _CaseFormScreenState extends ConsumerState<CaseFormScreen> {
           } catch (_) {
             // Keep empty map if JSON is unreadable.
           }
+          _diagramFamily = DiagramFamily.fromCase(
+            domain: _domain,
+            anatomicalRegion: _region,
+            deviceName: _existingDeviceSnapshot,
+            diagramOverride: _designValues['diagram_family'],
+          );
         }
       } else if (_selectedPatientId != null) {
         _jobNumberPreview = await caseRepo.previewNextJobNumber(
@@ -157,12 +172,16 @@ class _CaseFormScreenState extends ConsumerState<CaseFormScreen> {
             break;
           }
         }
+      } else if (_customDeviceName != null &&
+          _customDeviceName!.trim().isNotEmpty) {
+        snapshot = _customDeviceName!.trim();
       }
 
       for (final MapEntry<String, TextEditingController> entry
           in _designTextCtrls.entries) {
         _designValues[entry.key] = entry.value.text.trim();
       }
+      _designValues['diagram_family'] = _diagramFamily.value;
 
       final CaseFormData data = CaseFormData(
         patientId: _selectedPatientId!,
@@ -236,14 +255,9 @@ class _CaseFormScreenState extends ConsumerState<CaseFormScreen> {
     final List<Device> allDevices =
         ref.watch(allDevicesProvider(false)).valueOrNull ?? const <Device>[];
 
-    final Set<String> matchingCatIds = <String>{
-      for (final DeviceCategory c in categories)
-        if (c.domain == _domain && c.anatomicalRegion == _region) c.id,
+    final Map<String, DeviceCategory> categoriesById = <String, DeviceCategory>{
+      for (final DeviceCategory c in categories) c.id: c,
     };
-    final List<Device> filteredDevices =
-        allDevices
-            .where((Device d) => matchingCatIds.contains(d.categoryId))
-            .toList();
 
     Device? selectedDevice;
     if (_selectedDeviceId != null) {
@@ -510,38 +524,32 @@ class _CaseFormScreenState extends ConsumerState<CaseFormScreen> {
                                   const SizedBox(height: 14),
                                   _pair(
                                     isTwoCol,
-                                    DropdownButtonFormField<String?>(
-                                      isExpanded: true,
-                                      initialValue:
-                                          filteredDevices.any(
-                                                (d) =>
-                                                    d.id == _selectedDeviceId,
-                                              )
-                                              ? _selectedDeviceId
-                                              : null,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Device type',
+                                    SearchableDeviceField(
+                                      fieldKey: const ValueKey<String>(
+                                        'case_device_search_field',
                                       ),
-                                      items: <DropdownMenuItem<String?>>[
-                                        const DropdownMenuItem<String?>(
-                                          value: null,
-                                          child: Text('Select device...'),
-                                        ),
-                                        ...filteredDevices.map(
-                                          (Device d) =>
-                                              DropdownMenuItem<String?>(
-                                                value: d.id,
-                                                child: Text(
-                                                  d.name,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                        ),
-                                      ],
-                                      onChanged: (String? v) {
+                                      allDevices: allDevices,
+                                      categoriesById: categoriesById,
+                                      activeDomain: _domain,
+                                      selectedDeviceId: _selectedDeviceId,
+                                      customDeviceName: _customDeviceName,
+                                      activeDiagramFamily: _diagramFamily,
+                                      onCatalogDeviceSelected: (Device dev) {
                                         setState(() {
-                                          _selectedDeviceId = v;
+                                          _selectedDeviceId = dev.id;
+                                          _customDeviceName = null;
+                                          final DeviceCategory? cat =
+                                              categoriesById[dev.categoryId];
+                                          if (cat != null) {
+                                            _domain = cat.domain;
+                                            _region = cat.anatomicalRegion;
+                                          }
+                                          _diagramFamily =
+                                              DiagramFamily.fromCase(
+                                                domain: _domain,
+                                                anatomicalRegion: _region,
+                                                deviceName: dev.name,
+                                              );
                                           _designValues.clear();
                                           for (final c
                                               in _designTextCtrls.values) {
@@ -549,6 +557,23 @@ class _CaseFormScreenState extends ConsumerState<CaseFormScreen> {
                                           }
                                           _designTextCtrls.clear();
                                         });
+                                      },
+                                      onCustomDeviceEntered: (String name) {
+                                        setState(() {
+                                          _selectedDeviceId = null;
+                                          _customDeviceName = name;
+                                          _diagramFamily =
+                                              DiagramFamily.fromCase(
+                                                domain: _domain,
+                                                anatomicalRegion: _region,
+                                                deviceName: name,
+                                              );
+                                        });
+                                      },
+                                      onClosestModelChanged: (
+                                        DiagramFamily picked,
+                                      ) {
+                                        setState(() => _diagramFamily = picked);
                                       },
                                     ),
                                     DropdownButtonFormField<String>(

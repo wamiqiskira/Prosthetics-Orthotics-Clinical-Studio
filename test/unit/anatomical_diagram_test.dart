@@ -4,15 +4,18 @@ import 'package:po_clinical_studio/features/measurements/presentation/anatomical
 
 void main() {
   test(
-    'DiagramFamily auto-resolves correctly across all 9 P&O device families',
+    'DiagramFamily auto-resolves accurately across all 31 P&O device models',
     () {
+      expect(DiagramFamily.values.length, 31);
+
+      // Lower Limb Prosthetics
       expect(
         DiagramFamily.fromCase(
           domain: 'prosthetics',
           anatomicalRegion: 'lower_limb',
-          deviceName: 'Transtibial / BK prosthesis',
+          deviceName: 'Hip disarticulation',
         ),
-        DiagramFamily.bkProsthetic,
+        DiagramFamily.hipDisarticulationProsthetic,
       );
       expect(
         DiagramFamily.fromCase(
@@ -25,26 +28,103 @@ void main() {
       expect(
         DiagramFamily.fromCase(
           domain: 'prosthetics',
+          anatomicalRegion: 'lower_limb',
+          deviceName: 'Knee disarticulation',
+        ),
+        DiagramFamily.kdProsthetic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'prosthetics',
+          anatomicalRegion: 'lower_limb',
+          deviceName: 'Transtibial / BK prosthesis',
+        ),
+        DiagramFamily.bkProsthetic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'prosthetics',
+          anatomicalRegion: 'lower_limb',
+          deviceName: 'Symes',
+        ),
+        DiagramFamily.symesProsthetic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'prosthetics',
+          anatomicalRegion: 'lower_limb',
+          deviceName: 'Partial foot',
+        ),
+        DiagramFamily.partialFootProsthetic,
+      );
+
+      // Upper Limb Prosthetics
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'prosthetics',
+          anatomicalRegion: 'upper_limb',
+          deviceName: 'Shoulder disarticulation',
+        ),
+        DiagramFamily.shoulderDisarticulationProsthetic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'prosthetics',
+          anatomicalRegion: 'upper_limb',
+          deviceName: 'Transhumeral / Above elbow (AE)',
+        ),
+        DiagramFamily.aeProsthetic,
+      );
+      expect(DiagramFamily.aeProsthetic.isHumeralOnly, isTrue);
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'prosthetics',
+          anatomicalRegion: 'upper_limb',
+          deviceName: 'Elbow disarticulation',
+        ),
+        DiagramFamily.edProsthetic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'prosthetics',
           anatomicalRegion: 'upper_limb',
           deviceName: 'Transradial / Below elbow',
         ),
-        DiagramFamily.upperLimbProsthetic,
+        DiagramFamily.beProsthetic,
       );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'prosthetics',
+          anatomicalRegion: 'upper_limb',
+          deviceName: 'Wrist disarticulation',
+        ),
+        DiagramFamily.wdProsthetic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'prosthetics',
+          anatomicalRegion: 'upper_limb',
+          deviceName: 'Partial hand',
+        ),
+        DiagramFamily.partialHandProsthetic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'prosthetics',
+          anatomicalRegion: 'upper_limb',
+          deviceName: 'Finger prosthesis',
+        ),
+        DiagramFamily.fingerThumbProsthetic,
+      );
+
+      // Lower Limb Orthotics
       expect(
         DiagramFamily.fromCase(
           domain: 'orthotics',
           anatomicalRegion: 'lower_limb',
-          deviceName: 'Solid AFO',
+          deviceName: 'HKAFO / RGO',
         ),
-        DiagramFamily.afoOrthotic,
-      );
-      expect(
-        DiagramFamily.fromCase(
-          domain: 'orthotics',
-          anatomicalRegion: 'lower_limb',
-          deviceName: 'Hinged Knee Brace (KO)',
-        ),
-        DiagramFamily.koOrthotic,
+        DiagramFamily.hkafoOrthotic,
       );
       expect(
         DiagramFamily.fromCase(
@@ -58,9 +138,75 @@ void main() {
         DiagramFamily.fromCase(
           domain: 'orthotics',
           anatomicalRegion: 'lower_limb',
-          deviceName: 'HKAFO / RGO',
+          deviceName: 'Caliper (Ischial-bearing)',
         ),
-        DiagramFamily.hkafoOrthotic,
+        DiagramFamily.caliperOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'lower_limb',
+          deviceName: 'Hinged Knee Brace (KO)',
+        ),
+        DiagramFamily.koOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'lower_limb',
+          deviceName: 'Solid AFO',
+        ),
+        DiagramFamily.afoOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'lower_limb',
+          deviceName: 'SMO',
+        ),
+        DiagramFamily.smoOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'lower_limb',
+          deviceName: 'UCBL',
+        ),
+        DiagramFamily.foInsoleOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'lower_limb',
+          deviceName: 'CTEV Boots & Bar (Denis Browne)',
+        ),
+        DiagramFamily.ctevBootsBarOrthotic,
+      );
+
+      // Upper Limb Orthotics
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'upper_limb',
+          deviceName: 'SEWHO (Shoulder-elbow-wrist-hand)',
+        ),
+        DiagramFamily.soSewhoOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'upper_limb',
+          deviceName: 'Humeral orthosis (HO / Sarmiento)',
+        ),
+        DiagramFamily.humeralOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'upper_limb',
+          deviceName: 'EWHO (Elbow-wrist-hand orthosis)',
+        ),
+        DiagramFamily.eoEwhoOrthotic,
       );
       expect(
         DiagramFamily.fromCase(
@@ -68,7 +214,33 @@ void main() {
           anatomicalRegion: 'upper_limb',
           deviceName: 'WHO Wrist cock-up splint',
         ),
-        DiagramFamily.upperLimbOrthotic,
+        DiagramFamily.whoWoOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'upper_limb',
+          deviceName: 'Thumb spica',
+        ),
+        DiagramFamily.handFingerOrthotic,
+      );
+
+      // Spinal Orthotics
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'spine_trunk',
+          deviceName: 'Philadelphia collar',
+        ),
+        DiagramFamily.cervicalOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'spine_trunk',
+          deviceName: 'CTO',
+        ),
+        DiagramFamily.ctoOrthotic,
       );
       expect(
         DiagramFamily.fromCase(
@@ -77,6 +249,41 @@ void main() {
           deviceName: 'TLSO Boston Brace',
         ),
         DiagramFamily.spinalOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'spine_trunk',
+          deviceName: 'SIO (Sacroiliac orthosis)',
+        ),
+        DiagramFamily.lsoSioOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'spine_trunk',
+          deviceName: 'Halo-Vest orthosis',
+        ),
+        DiagramFamily.haloVestOrthotic,
+      );
+
+      // Legacy alias compatibility & custom override priority
+      expect(
+        DiagramFamily.fromValue('upper_limb_prosthetic'),
+        DiagramFamily.beProsthetic,
+      );
+      expect(
+        DiagramFamily.fromValue('upper_limb_orthotic'),
+        DiagramFamily.whoWoOrthotic,
+      );
+      expect(
+        DiagramFamily.fromCase(
+          domain: 'orthotics',
+          anatomicalRegion: 'lower_limb',
+          deviceName: 'Custom exotic brace',
+          diagramOverride: DiagramFamily.ctevBootsBarOrthotic.value,
+        ),
+        DiagramFamily.ctevBootsBarOrthotic,
       );
     },
   );

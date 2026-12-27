@@ -81,46 +81,243 @@ class AnatomyBone3d {
 class ProceduralAnatomyMesh {
   ProceduralAnatomyMesh._();
 
-  static List<AnatomySegment> segmentsFor(AnatomyModelId model) {
-    switch (model) {
-      case AnatomyModelId.fullBody:
-        return _fullBodySegments;
-      case AnatomyModelId.lowerLimb:
-        return _lowerLimbSegments;
-      case AnatomyModelId.upperLimb:
-        return _upperLimbSegments;
-      case AnatomyModelId.foot:
-        return _footSegments;
-      case AnatomyModelId.hand:
-        return _handSegments;
-      case AnatomyModelId.spine:
-        return _spineSegments;
-      case AnatomyModelId.pelvis:
-        return _pelvisSegments;
-      case AnatomyModelId.paediatric:
-        return _paediatricSegments;
+  static List<AnatomySegment> segmentsFor(
+    AnatomyModelId model, {
+    AnatomyLevelFilter levelFilter = AnatomyLevelFilter.full,
+  }) {
+    final List<AnatomySegment> raw = switch (model) {
+      AnatomyModelId.fullBody => _fullBodySegments,
+      AnatomyModelId.lowerLimb => _lowerLimbSegments,
+      AnatomyModelId.upperLimb => _upperLimbSegments,
+      AnatomyModelId.foot => _footSegments,
+      AnatomyModelId.hand => _handSegments,
+      AnatomyModelId.spine => _spineSegments,
+      AnatomyModelId.pelvis => _pelvisSegments,
+      AnatomyModelId.paediatric => _paediatricSegments,
+    };
+    if (levelFilter == AnatomyLevelFilter.full) return raw;
+
+    if (model == AnatomyModelId.upperLimb) {
+      switch (levelFilter) {
+        case AnatomyLevelFilter.aboveElbow:
+        case AnatomyLevelFilter.elbowDisart:
+          final double frac =
+              levelFilter == AnatomyLevelFilter.aboveElbow ? 0.72 : 1.0;
+          return raw
+              .where(
+                (s) =>
+                    s.name == 'Shoulder & deltoid' ||
+                    s.name == 'Biceps / upper arm',
+              )
+              .map(
+                (s) =>
+                    s.name == 'Biceps / upper arm' && frac < 1.0
+                        ? _truncateSegment(s, frac)
+                        : s,
+              )
+              .toList();
+        case AnatomyLevelFilter.belowElbow:
+        case AnatomyLevelFilter.wristDisart:
+          final double frac =
+              levelFilter == AnatomyLevelFilter.belowElbow ? 0.58 : 1.0;
+          return raw
+              .where(
+                (s) =>
+                    s.name == 'Shoulder & deltoid' ||
+                    s.name == 'Biceps / upper arm' ||
+                    s.name == 'Elbow' ||
+                    s.name == 'Forearm / brachioradialis',
+              )
+              .map(
+                (s) =>
+                    s.name == 'Forearm / brachioradialis' && frac < 1.0
+                        ? _truncateSegment(s, frac)
+                        : s,
+              )
+              .toList();
+        default:
+          return raw;
+      }
     }
+
+    if (model == AnatomyModelId.lowerLimb) {
+      switch (levelFilter) {
+        case AnatomyLevelFilter.aboveKnee:
+        case AnatomyLevelFilter.kneeDisart:
+          final double frac =
+              levelFilter == AnatomyLevelFilter.aboveKnee ? 0.74 : 1.0;
+          return raw
+              .where(
+                (s) => s.name == 'Pelvic base' || s.name == 'Proximal thigh',
+              )
+              .map(
+                (s) =>
+                    s.name == 'Proximal thigh' && frac < 1.0
+                        ? _truncateSegment(s, frac)
+                        : s,
+              )
+              .toList();
+        case AnatomyLevelFilter.belowKnee:
+        case AnatomyLevelFilter.symes:
+          final double frac =
+              levelFilter == AnatomyLevelFilter.belowKnee ? 0.54 : 1.0;
+          return raw
+              .where((s) => s.name != 'Foot')
+              .map(
+                (s) =>
+                    s.name == 'Tibia / gastrocnemius' && frac < 1.0
+                        ? _truncateSegment(s, frac)
+                        : s,
+              )
+              .toList();
+        default:
+          return raw;
+      }
+    }
+    return raw;
   }
 
-  static List<AnatomyBone3d> bonesFor(AnatomyModelId model) {
-    switch (model) {
-      case AnatomyModelId.fullBody:
-        return _fullBodyBones;
-      case AnatomyModelId.lowerLimb:
-        return _lowerLimbBones;
-      case AnatomyModelId.upperLimb:
-        return _upperLimbBones;
-      case AnatomyModelId.foot:
-        return _footBones;
-      case AnatomyModelId.hand:
-        return _handBones;
-      case AnatomyModelId.spine:
-        return _spineBones;
-      case AnatomyModelId.pelvis:
-        return _pelvisBones;
-      case AnatomyModelId.paediatric:
-        return _paediatricBones;
+  static List<AnatomyBone3d> bonesFor(
+    AnatomyModelId model, {
+    AnatomyLevelFilter levelFilter = AnatomyLevelFilter.full,
+  }) {
+    final List<AnatomyBone3d> raw = switch (model) {
+      AnatomyModelId.fullBody => _fullBodyBones,
+      AnatomyModelId.lowerLimb => _lowerLimbBones,
+      AnatomyModelId.upperLimb => _upperLimbBones,
+      AnatomyModelId.foot => _footBones,
+      AnatomyModelId.hand => _handBones,
+      AnatomyModelId.spine => _spineBones,
+      AnatomyModelId.pelvis => _pelvisBones,
+      AnatomyModelId.paediatric => _paediatricBones,
+    };
+    if (levelFilter == AnatomyLevelFilter.full) return raw;
+
+    if (model == AnatomyModelId.upperLimb) {
+      switch (levelFilter) {
+        case AnatomyLevelFilter.aboveElbow:
+        case AnatomyLevelFilter.elbowDisart:
+          final bool trunc = levelFilter == AnatomyLevelFilter.aboveElbow;
+          return raw
+              .where(
+                (b) =>
+                    b.name == 'Scapula blade' ||
+                    b.name == 'Clavicle' ||
+                    b.name == 'Humerus',
+              )
+              .map(
+                (b) =>
+                    b.name == 'Humerus' && trunc ? _truncateBone(b, 0.72) : b,
+              )
+              .toList();
+        case AnatomyLevelFilter.belowElbow:
+        case AnatomyLevelFilter.wristDisart:
+          final bool trunc = levelFilter == AnatomyLevelFilter.belowElbow;
+          return raw
+              .where(
+                (b) =>
+                    b.name == 'Scapula blade' ||
+                    b.name == 'Clavicle' ||
+                    b.name == 'Humerus' ||
+                    b.name == 'Ulna' ||
+                    b.name == 'Radius',
+              )
+              .map(
+                (b) =>
+                    (b.name == 'Ulna' || b.name == 'Radius') && trunc
+                        ? _truncateBone(b, 0.56)
+                        : b,
+              )
+              .toList();
+        default:
+          return raw;
+      }
     }
+
+    if (model == AnatomyModelId.lowerLimb) {
+      switch (levelFilter) {
+        case AnatomyLevelFilter.aboveKnee:
+        case AnatomyLevelFilter.kneeDisart:
+          final bool trunc = levelFilter == AnatomyLevelFilter.aboveKnee;
+          return raw
+              .where(
+                (b) =>
+                    b.name == 'Hemipelvis wing' ||
+                    b.name == 'Femoral neck' ||
+                    b.name == 'Femur',
+              )
+              .map(
+                (b) => b.name == 'Femur' && trunc ? _truncateBone(b, 0.74) : b,
+              )
+              .toList();
+        case AnatomyLevelFilter.belowKnee:
+        case AnatomyLevelFilter.symes:
+          final bool trunc = levelFilter == AnatomyLevelFilter.belowKnee;
+          return raw
+              .where(
+                (b) =>
+                    b.name != 'Calcaneus & talus' &&
+                    b.name != 'Metatarsal arch',
+              )
+              .map(
+                (b) =>
+                    (b.name == 'Tibia' || b.name == 'Fibula') && trunc
+                        ? _truncateBone(b, 0.54)
+                        : b,
+              )
+              .toList();
+        default:
+          return raw;
+      }
+    }
+    return raw;
+  }
+
+  static AnatomySegment _truncateSegment(AnatomySegment s, double t) {
+    return AnatomySegment(
+      name: s.name,
+      start: s.start,
+      end: Vec3(
+        s.start.x + (s.end.x - s.start.x) * t,
+        s.start.y + (s.end.y - s.start.y) * t,
+        s.start.z + (s.end.z - s.start.z) * t,
+      ),
+      radiusStart: s.radiusStart,
+      radiusEnd: s.radiusStart + (s.radiusEnd - s.radiusStart) * t,
+      radiusZStart: s.radiusZStart,
+      radiusZEnd:
+          s.radiusZStart == null
+              ? null
+              : s.radiusZStart! + (s.effRadiusZEnd - s.radiusZStart!) * t,
+      midBulge: s.midBulge,
+      midBulgeT: s.midBulgeT,
+      side: s.side,
+      colorValue: s.colorValue,
+    );
+  }
+
+  static AnatomyBone3d _truncateBone(AnatomyBone3d b, double t) {
+    return AnatomyBone3d(
+      name: b.name,
+      start: b.start,
+      end: Vec3(
+        b.start.x + (b.end.x - b.start.x) * t,
+        b.start.y + (b.end.y - b.start.y) * t,
+        b.start.z + (b.end.z - b.start.z) * t,
+      ),
+      shaftRadius: b.shaftRadius,
+      proximalRadius: b.proximalRadius,
+      distalRadius: b.shaftRadius * 1.05,
+      side: b.side,
+      kind: b.kind,
+      curveOffset: Vec3(
+        b.curveOffset.x * t,
+        b.curveOffset.y * t,
+        b.curveOffset.z * t,
+      ),
+      bilobedDistal: false,
+      bilobedProximal: b.bilobedProximal,
+    );
   }
 
   // ---------------------------------------------------------------------------

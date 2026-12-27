@@ -69,6 +69,7 @@ class Anatomy3dPainter extends CustomPainter {
     required this.isDark,
     this.displayMode = AnatomyDisplayMode.tissueAndBones,
     this.circumferencePlaneY,
+    this.levelFilter = AnatomyLevelFilter.full,
   });
 
   final AnatomyModelId modelId;
@@ -80,6 +81,7 @@ class Anatomy3dPainter extends CustomPainter {
   final bool isDark;
   final AnatomyDisplayMode displayMode;
   final double? circumferencePlaneY;
+  final AnatomyLevelFilter levelFilter;
 
   static Offset project(Vec3 worldPt, AnatomyCameraState camera, Size size) {
     final Vec3 rotated = camera.rotate(worldPt);
@@ -130,7 +132,7 @@ class Anatomy3dPainter extends CustomPainter {
         math.min(size.width, size.height) * 0.42 * camera.zoom;
 
     final List<AnatomySegment> segments = List<AnatomySegment>.from(
-      ProceduralAnatomyMesh.segmentsFor(modelId),
+      ProceduralAnatomyMesh.segmentsFor(modelId, levelFilter: levelFilter),
     )..sort((AnatomySegment a, AnatomySegment b) {
       final double da = (_depthOf(a.start) + _depthOf(a.end)) / 2;
       final double db = (_depthOf(b.start) + _depthOf(b.end)) / 2;
@@ -138,7 +140,7 @@ class Anatomy3dPainter extends CustomPainter {
     });
 
     final List<AnatomyBone3d> bones = List<AnatomyBone3d>.from(
-      ProceduralAnatomyMesh.bonesFor(modelId),
+      ProceduralAnatomyMesh.bonesFor(modelId, levelFilter: levelFilter),
     )..sort((AnatomyBone3d a, AnatomyBone3d b) {
       final double da =
           (_depthOf(a.start) +

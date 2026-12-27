@@ -528,7 +528,14 @@ class DeviceLibrarySeed {
       designSchema: _lowerProstheticSchema,
     ),
 
-    // Orthotics — Foot and ankle (16)
+    // Orthotics — Foot and ankle (17)
+    SeedDevice(
+      id: 'dev-orth-fa-ctev',
+      categoryId: 'cat-orth-foot-ankle',
+      name: 'CTEV Boots & Bar (Denis Browne)',
+      code: 'CTEV',
+      designSchema: _orthoticSchema,
+    ),
     SeedDevice(
       id: 'dev-orth-fa-fo',
       categoryId: 'cat-orth-foot-ankle',
@@ -707,7 +714,14 @@ class DeviceLibrarySeed {
       designSchema: _orthoticSchema,
     ),
 
-    // Orthotics — KAFO (6)
+    // Orthotics — KAFO (7)
+    SeedDevice(
+      id: 'dev-orth-kafo-caliper',
+      categoryId: 'cat-orth-kafo',
+      name: 'Caliper (Ischial-bearing)',
+      code: 'CAL',
+      designSchema: _orthoticSchema,
+    ),
     SeedDevice(
       id: 'dev-orth-kafo-locked',
       categoryId: 'cat-orth-kafo',
@@ -795,7 +809,21 @@ class DeviceLibrarySeed {
       designSchema: _orthoticSchema,
     ),
 
-    // Orthotics — Spinal (13)
+    // Orthotics — Spinal (15)
+    SeedDevice(
+      id: 'dev-orth-sp-sio',
+      categoryId: 'cat-orth-spinal',
+      name: 'SIO (Sacroiliac orthosis)',
+      code: 'SIO',
+      designSchema: _orthoticSchema,
+    ),
+    SeedDevice(
+      id: 'dev-orth-sp-halo-vest',
+      categoryId: 'cat-orth-spinal',
+      name: 'Halo-Vest orthosis',
+      code: 'HALO',
+      designSchema: _orthoticSchema,
+    ),
     SeedDevice(
       id: 'dev-orth-sp-cervical-collar',
       categoryId: 'cat-orth-spinal',
@@ -888,7 +916,14 @@ class DeviceLibrarySeed {
       designSchema: _orthoticSchema,
     ),
 
-    // Orthotics — Shoulder (4)
+    // Orthotics — Shoulder (5)
+    SeedDevice(
+      id: 'dev-orth-sh-sewho',
+      categoryId: 'cat-orth-shoulder',
+      name: 'SEWHO (Shoulder-elbow-wrist-hand)',
+      code: 'SEWHO',
+      designSchema: _orthoticSchema,
+    ),
     SeedDevice(
       id: 'dev-orth-sh-immobilizer',
       categoryId: 'cat-orth-shoulder',
@@ -918,7 +953,21 @@ class DeviceLibrarySeed {
       designSchema: _orthoticSchema,
     ),
 
-    // Orthotics — Elbow (4)
+    // Orthotics — Elbow (6)
+    SeedDevice(
+      id: 'dev-orth-el-humeral-sarmiento',
+      categoryId: 'cat-orth-elbow',
+      name: 'Humeral orthosis (HO / Sarmiento)',
+      code: 'HO-SAR',
+      designSchema: _orthoticSchema,
+    ),
+    SeedDevice(
+      id: 'dev-orth-el-ewho',
+      categoryId: 'cat-orth-elbow',
+      name: 'EWHO (Elbow-wrist-hand orthosis)',
+      code: 'EWHO',
+      designSchema: _orthoticSchema,
+    ),
     SeedDevice(
       id: 'dev-orth-el-immobilizer',
       categoryId: 'cat-orth-elbow',
@@ -948,7 +997,14 @@ class DeviceLibrarySeed {
       designSchema: _orthoticSchema,
     ),
 
-    // Orthotics — Wrist and hand (12)
+    // Orthotics — Wrist and hand (13)
+    SeedDevice(
+      id: 'dev-orth-wh-wo',
+      categoryId: 'cat-orth-wrist-hand',
+      name: 'WO (Wrist orthosis)',
+      code: 'WO',
+      designSchema: _orthoticSchema,
+    ),
     SeedDevice(
       id: 'dev-orth-wh-who',
       categoryId: 'cat-orth-wrist-hand',

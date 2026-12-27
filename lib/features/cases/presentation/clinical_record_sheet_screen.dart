@@ -26,6 +26,7 @@ import '../../measurements/presentation/interactive_measurement_diagrams.dart';
 import '../../patients/domain/patient_form_data.dart';
 import '../../photography/presentation/media_providers.dart';
 import '../domain/case_form_data.dart';
+import 'widgets/searchable_device_field.dart';
 
 /// Pending diagram value buffered before/during atomic unified save.
 class _PendingDiagramEntry {
@@ -108,6 +109,7 @@ class _ClinicalRecordSheetScreenState
   String _domain = 'prosthetics';
   String _region = 'lower_limb';
   String? _deviceId;
+  String? _customDeviceName;
   String _laterality = 'right';
   CaseStatus _status = CaseStatus.assessment;
   DiagramFamily _diagramFamily = DiagramFamily.bkProsthetic;
@@ -223,6 +225,14 @@ class _ClinicalRecordSheetScreenState
         _domain = c.domain;
         _region = c.anatomicalRegion;
         _deviceId = c.deviceId;
+        final Map<String, String> existingDesign = _decodeDesignAttributes(
+          c.designJson,
+        );
+        if (_deviceId == null &&
+            c.deviceNameSnapshot != null &&
+            c.deviceNameSnapshot!.trim().isNotEmpty) {
+          _customDeviceName = c.deviceNameSnapshot!.trim();
+        }
         _laterality = c.laterality;
         _status = CaseStatus.fromValue(c.status);
         _diagnosisCtrl.text = c.diagnosis ?? '';
@@ -230,6 +240,7 @@ class _ClinicalRecordSheetScreenState
           domain: c.domain,
           anatomicalRegion: c.anatomicalRegion,
           deviceName: c.deviceNameSnapshot,
+          diagramOverride: existingDesign['diagram_family'],
         );
 
         for (final Measurement m in meas) {
@@ -448,21 +459,30 @@ class _ClinicalRecordSheetScreenState
       }
 
       String? devSnapshot;
-      for (final Device d in _allDevices) {
-        if (d.id == _deviceId) {
-          devSnapshot = d.name;
-          break;
+      if (_deviceId != null) {
+        for (final Device d in _allDevices) {
+          if (d.id == _deviceId) {
+            devSnapshot = d.name;
+            break;
+          }
         }
+      } else if (_customDeviceName != null &&
+          _customDeviceName!.trim().isNotEmpty) {
+        devSnapshot = _customDeviceName!.trim();
       }
 
       final Case? baseCase = _loadedCase;
+      final Map<String, String> mergedDesign = <String, String>{
+        ..._decodeDesignAttributes(baseCase?.designJson),
+        'diagram_family': _diagramFamily.value,
+      };
       final CaseFormData caseData = CaseFormData(
         patientId: patientId,
         domain: _domain,
         anatomicalRegion: _region,
         deviceId: _deviceId,
         deviceNameSnapshot: devSnapshot ?? baseCase?.deviceNameSnapshot,
-        designAttributes: _decodeDesignAttributes(baseCase?.designJson),
+        designAttributes: mergedDesign,
         laterality: _laterality,
         diagnosis: _diagnosisCtrl.text.trim(),
         referralInfo: baseCase?.referralInfo,
@@ -650,13 +670,7 @@ class _ClinicalRecordSheetScreenState
         .anatomyDao
         .createAnnotationAtomic(
           caseId: caseId,
-          modelId:
-              (_diagramFamily == DiagramFamily.upperLimbProsthetic ||
-                      _diagramFamily == DiagramFamily.upperLimbOrthotic)
-                  ? 'upper_limb'
-                  : _diagramFamily == DiagramFamily.spinalOrthotic
-                  ? 'spine'
-                  : 'lower_limb',
+          modelId: _diagramFamily.preferred3dModel.value,
           annotationType: 'clinical_sketch',
           geometry: const AnatomyAnnotationGeometry(
             points: <Vec3>[Vec3(0, 0, 0)],
@@ -781,13 +795,6 @@ class _ClinicalRecordSheetScreenState
       );
     }
 
-    final List<Device> filteredDevices =
-        _allDevices.where((Device d) {
-          final DeviceCategory? cat = _categoriesById[d.categoryId];
-          final String devDomain = cat?.domain ?? _domain;
-          return devDomain == _domain ||
-              (_deviceId != null && d.id == _deviceId);
-        }).toList();
     final List<Photograph> photos =
         _activeCaseId == null
             ? const <Photograph>[]
@@ -1173,6 +1180,7 @@ class _ClinicalRecordSheetScreenState
                                           }
                                           if (matchDev != null) {
                                             _deviceId = matchDev.id;
+                                            _customDeviceName = null;
                                             final DeviceCategory? cat =
                                                 _categoriesById[matchDev
                                                     .categoryId];
@@ -1184,7 +1192,9 @@ class _ClinicalRecordSheetScreenState
                                               DiagramFamily.fromCase(
                                                 domain: _domain,
                                                 anatomicalRegion: _region,
-                                                deviceName: matchDev?.name,
+                                                deviceName:
+                                                    _customDeviceName ??
+                                                    matchDev?.name,
                                               );
                                         });
                                       },
@@ -1218,51 +1228,52 @@ class _ClinicalRecordSheetScreenState
                                   children: <({int flex, Widget child})>[
                                     (
                                       flex: 4,
-                                      child: DropdownButtonFormField<String?>(
-                                        isExpanded: true,
-                                        initialValue: _deviceId,
-                                        decoration: const InputDecoration(
-                                          labelText: 'Device type',
+                                      child: SearchableDeviceField(
+                                        fieldKey: const ValueKey<String>(
+                                          'record_device_search_field',
                                         ),
-                                        items:
-                                            filteredDevices
-                                                .map(
-                                                  (Device d) =>
-                                                      DropdownMenuItem<String?>(
-                                                        value: d.id,
-                                                        child: Text(
-                                                          d.name,
-                                                          overflow:
-                                                              TextOverflow
-                                                                  .ellipsis,
-                                                        ),
-                                                      ),
-                                                )
-                                                .toList(),
-                                        onChanged: (String? id) {
+                                        allDevices: _allDevices,
+                                        categoriesById: _categoriesById,
+                                        activeDomain: _domain,
+                                        selectedDeviceId: _deviceId,
+                                        customDeviceName: _customDeviceName,
+                                        activeDiagramFamily: _diagramFamily,
+                                        onCatalogDeviceSelected: (Device dev) {
                                           setState(() {
-                                            _deviceId = id;
-                                            final Device? dev = filteredDevices
-                                                .cast<Device?>()
-                                                .firstWhere(
-                                                  (d) => d?.id == id,
-                                                  orElse: () => null,
-                                                );
-                                            if (dev != null) {
-                                              final DeviceCategory? cat =
-                                                  _categoriesById[dev
-                                                      .categoryId];
-                                              if (cat != null) {
-                                                _region = cat.anatomicalRegion;
-                                              }
+                                            _deviceId = dev.id;
+                                            _customDeviceName = null;
+                                            final DeviceCategory? cat =
+                                                _categoriesById[dev.categoryId];
+                                            if (cat != null) {
+                                              _domain = cat.domain;
+                                              _region = cat.anatomicalRegion;
                                             }
                                             _diagramFamily =
                                                 DiagramFamily.fromCase(
                                                   domain: _domain,
                                                   anatomicalRegion: _region,
-                                                  deviceName: dev?.name,
+                                                  deviceName: dev.name,
                                                 );
                                           });
+                                        },
+                                        onCustomDeviceEntered: (String name) {
+                                          setState(() {
+                                            _deviceId = null;
+                                            _customDeviceName = name;
+                                            _diagramFamily =
+                                                DiagramFamily.fromCase(
+                                                  domain: _domain,
+                                                  anatomicalRegion: _region,
+                                                  deviceName: name,
+                                                );
+                                          });
+                                        },
+                                        onClosestModelChanged: (
+                                          DiagramFamily picked,
+                                        ) {
+                                          setState(
+                                            () => _diagramFamily = picked,
+                                          );
                                         },
                                       ),
                                     ),

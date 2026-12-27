@@ -1472,6 +1472,94 @@ class AnatomicalBonePaths {
   /// Natural horizontal upper limb silhouette & osteological bones (humerus,
   /// hooked-olecranon ulna, bowed radius). Ends in an intact articulated hand
   /// for orthotics (`isIntactHand: true`) or a rounded residual limb for
+  /// Draws a **SINGLE humerus bone** (proximal humeral head on right, single
+  /// diaphysis shaft, rounded truncation for AE/Sarmiento OR bulbous
+  /// epicondyles for Elbow Disarticulation). Never draws radius or ulna!
+  static void drawHorizontalSingleHumerus(
+    Canvas canvas, {
+    required double proximalX,
+    required double distalX,
+    required double midY,
+    required double maxHalfH,
+    required bool isDark,
+    bool bulbousEpicondyles = false,
+  }) {
+    final double span = proximalX - distalX;
+    final double shaftHalf = maxHalfH * 0.16;
+    final double headR = maxHalfH * 0.30;
+    final double endHalf =
+        bulbousEpicondyles ? maxHalfH * 0.32 : shaftHalf * 1.05;
+
+    final Path humerus =
+        Path()
+          ..moveTo(proximalX - headR * 0.65, midY - shaftHalf * 1.15)
+          ..cubicTo(
+            proximalX - headR * 0.1,
+            midY - headR * 1.25,
+            proximalX + headR * 0.25,
+            midY - headR * 0.6,
+            proximalX + headR * 0.12,
+            midY + headR * 0.1,
+          )
+          ..cubicTo(
+            proximalX,
+            midY + headR * 0.92,
+            proximalX - headR * 0.65,
+            midY + headR * 0.95,
+            proximalX - headR * 1.05,
+            midY + shaftHalf * 1.12,
+          )
+          ..cubicTo(
+            proximalX - span * 0.48,
+            midY + shaftHalf * 1.05,
+            distalX + span * 0.18,
+            midY + endHalf * 1.05,
+            distalX + span * 0.04,
+            midY + endHalf,
+          )
+          ..cubicTo(
+            distalX - maxHalfH * 0.08,
+            midY + endHalf * 0.65,
+            distalX - maxHalfH * 0.08,
+            midY - endHalf * 0.65,
+            distalX + span * 0.04,
+            midY - endHalf,
+          )
+          ..cubicTo(
+            distalX + span * 0.18,
+            midY - endHalf * 1.05,
+            proximalX - span * 0.48,
+            midY - shaftHalf * 1.05,
+            proximalX - headR * 0.65,
+            midY - shaftHalf * 1.15,
+          )
+          ..close();
+
+    NaturalBoneRenderer.drawArticularCartilage(
+      canvas,
+      Offset(proximalX - headR * 0.18, midY - headR * 0.12),
+      headR * 0.36,
+      headR * 0.72,
+      isDark: isDark,
+    );
+    if (bulbousEpicondyles) {
+      NaturalBoneRenderer.drawArticularCartilage(
+        canvas,
+        Offset(distalX, midY),
+        maxHalfH * 0.10,
+        endHalf * 0.85,
+        isDark: isDark,
+      );
+    }
+    NaturalBoneRenderer.drawNaturalBone(
+      canvas,
+      humerus,
+      bounds: humerus.getBounds(),
+      isDark: isDark,
+      vertical: false,
+    );
+  }
+
   /// prosthetics (`isIntactHand: false`).
   static void drawHorizontalUpperLimb(
     Canvas canvas, {

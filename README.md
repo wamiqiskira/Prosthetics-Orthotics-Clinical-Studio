@@ -3,7 +3,7 @@
 Open-source, offline-first clinical workstation for **Prosthetics & Orthotics (P&O)** professionals, students, clinical educators, and rehabilitation centres.
 
 > [!NOTE]
-> **Current Status:** `v1.5.0-beta.2` — **Full v1+v2+v3 APK signing compatibility, revamped Crisp Alabaster / Obsidian Slate & Surgical Teal clinical color scheme with WCAG AA contrast, custom clinic job numbers, 9 device-specific orthotic/prosthetic measurement families (intact feet/hands on orthotics), transverse-plane axial back-brace + live scoliosis Cobb-angle assessment, overhauled 2D/3D upper limb & spine anatomy, Native Android Google Sign-In, immediate `0ms` ChatGPT SIWC exchange, production-signed, Supabase cloud-connected.** See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md).
+> **Current Status:** `v1.6.0-beta.1` — **31 clinical reference-sheet measurement models (HD, AK, KD, BK, Syme's, Partial Foot, SD, single-humerus AE/ED, BE, WD, Partial Hand, Finger/Thumb, HKAFO, KAFO, Caliper, KO, AFO, SMO, FO, CTEV, SO/SEWHO, Humeral/Sarmiento, EO/EWHO, WHO/WO, Hand/Finger/Thumb Spica, CO, CTO, TLSO/Scoliosis, LSO/SIO, Halo-Vest), strict 3D bone/level truncation, searchable type-ahead Device Bar (`99` devices) + custom brace closest-model picker, full v1+v2+v3 APK signing, revamped WCAG AA clinical color scheme.** See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ## What P&O Clinical Studio Is
 

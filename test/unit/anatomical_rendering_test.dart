@@ -57,10 +57,42 @@ void main() {
         'Middle ray',
       ]),
     );
+    // Verify strict prosthetic level truncation (no forearm bones in AE, no tibia/fibula in AK!)
+    final aeBones =
+        ProceduralAnatomyMesh.bonesFor(
+          AnatomyModelId.upperLimb,
+          levelFilter: AnatomyLevelFilter.aboveElbow,
+        ).map((b) => b.name).toList();
+    expect(aeBones, contains('Humerus'));
+    expect(aeBones, isNot(contains('Radius')));
+    expect(aeBones, isNot(contains('Ulna')));
+    expect(aeBones, isNot(contains('Carpal arch')));
+
+    final akBones =
+        ProceduralAnatomyMesh.bonesFor(
+          AnatomyModelId.lowerLimb,
+          levelFilter: AnatomyLevelFilter.aboveKnee,
+        ).map((b) => b.name).toList();
+    expect(akBones, contains('Femur'));
+    expect(akBones, isNot(contains('Tibia')));
+    expect(akBones, isNot(contains('Fibula')));
+    expect(akBones, isNot(contains('Patella')));
+    expect(akBones, isNot(contains('Calcaneus & talus')));
+
+    final bkBones =
+        ProceduralAnatomyMesh.bonesFor(
+          AnatomyModelId.lowerLimb,
+          levelFilter: AnatomyLevelFilter.belowKnee,
+        ).map((b) => b.name).toList();
+    expect(
+      bkBones,
+      containsAll(<String>['Femur', 'Patella', 'Tibia', 'Fibula']),
+    );
+    expect(bkBones, isNot(contains('Calcaneus & talus')));
   });
 
   test(
-    'Anatomical 2D painters render all 9 families and transverse spinal sections in light/dark & left/right cleanly',
+    'Anatomical 2D painters render all 31 families and transverse spinal sections in light/dark & left/right cleanly',
     () {
       for (final DiagramFamily fam in DiagramFamily.values) {
         final stations = buildCircumferenceStations(

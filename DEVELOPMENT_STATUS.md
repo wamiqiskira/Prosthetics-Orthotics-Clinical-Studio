@@ -1,6 +1,6 @@
 # Development Status — P&O Clinical Studio
 
-_Last updated: 2026-12-27 (**`v1.5.0-beta.2` — v1+v2+v3 APK Signing Compatibility & Clinical Color Scheme Revamp**)_
+_Last updated: 2026-12-27 (**`v1.6.0-beta.1` — 31 Reference-Sheet Models, Single-Humerus AE/ED, Strict 3D Truncation & Searchable Custom Device Bar**)_
 
 ## Completed Phases & Milestones
 - **Phase 0–13 (`v1.0.0-rc.1`, `49ca577`):** Full 39-table Drift SQLite + PostgreSQL DDL/RLS/Storage/RPC backend, Patient Management, Cases & Device Library (11 categories, 91 devices), Measurement Engine & 25 `DRAFT` templates, Clinical Docs, Photography & 11-tool Vector Annotation, 3D Anatomy Studio, Auth, 9-step Sync Engine, AI Voice Assistant, Fabrication & Fitting (6 tabs), Offline PDF Reports (13 templates).
@@ -37,14 +37,20 @@ _Last updated: 2026-12-27 (**`v1.5.0-beta.2` — v1+v2+v3 APK Signing Compatibil
   - Enabled `enableV1Signing = true`, `enableV2Signing = true`, and `enableV3Signing = true` on `signingConfigs.release` (same `upload` keystore) — verified `v1=true` (`--min-sdk-version 21`), `v2=true`, `v3=true`, and `zipalign` clean.
   - Upgraded `AppColors` / `AppTheme` to **Crisp Alabaster & Surgical Teal (light)** / **Obsidian Slate & Luminous Teal (dark)**, added AA-contrast brightness-aware semantic helpers (`successFor`/`warningFor`/`dangerFor`/`infoFor`), migrated all 20 screens/widgets, harmonized 2D/3D anatomical diagrams + pill inputs + loopback HTML card, and added `test/theme/app_colors_contrast_test.dart`.
 
-## Final Verification Results (`v1.5.0-beta.2`)
+- **31 Reference-Sheet Models, Strict 3D Truncation & Searchable Custom Device Bar (`v1.6.0-beta.1`):**
+  - Expanded catalog from 91 to **99 devices** (added Caliper, CTEV Boots & Bar, SIO, Halo-Vest, Humeral/Sarmiento, SEWHO, EWHO, WO).
+  - Upgraded `DiagramFamily` to **31** distinct clinical measurement models with `ClinicalSheetDiagramPainter` matching all 5 reference sheets (clean line-art, dashed circumference loops, dimension arrows, calipers, Measurement Key).
+  - Fixed AE/ED/Humeral to render a **single humerus bone only** (`drawHorizontalSingleHumerus`) and added `AnatomyLevelFilter` so 3D Anatomy Studio strictly hides absent distal bones/segments (zero radius/ulna in AE/ED, zero tibia/fibula in AK/KD, zero foot in BK/Syme's).
+  - Added `SearchableDeviceField` + `showClinicalModelPickerSheet` on both `ClinicalRecordSheetScreen` and `CaseFormScreen` so clinicians can search as they type or enter any custom brace name and choose the closest diagram & 3D model (`designJson["diagram_family"]`).
+
+## Final Verification Results (`v1.6.0-beta.1`)
 | Check | Result |
 | --- | --- |
 | Secret scan (`lib/` & `android/app/src/`, zero client IDs/secrets) | **PASS** — `0` hardcoded secrets/keys |
 | `flutter analyze` | **PASS** — `No issues found!` |
-| `flutter test --timeout 30s -r expanded` | **PASS** — **`96 passed, 0 failed`** |
-| `zipalign -c -v 4` | **PASS** — `Verification successful` |
+| `flutter test --timeout 30s -r expanded` | **PASS** — **`97 passed, 0 failed`** |
+| `zipalign -P 16 -c -v 4` | **PASS** — `Verification successful` |
 | `apksigner.bat verify --verbose --min-sdk-version 21` | **PASS** — **`v1=true, v2=true, v3=true`** (`c917dcd7...f86`) |
-| `flutter build apk --release` (signed cloud + native Google) | **PASS** — **`72.66 MB`** (`76,186,739` bytes) |
-| Signed Cloud APK SHA-256 | `417a94298222dc24878c211b7197a82eadb720f774e560c56cce423a3c5471e3` |
+| `flutter build apk --release` (signed cloud + native Google) | **PASS** — **`72.95 MB`** (`76,498,523` bytes) |
+| Signed Cloud APK SHA-256 | `2e03a16298c80d13d623498eeb680e6daa0aa31c6ee0f423e4ee1d93eaa4428f` |
 | Signing Cert SHA-256 (public) | `c917dcd7579f59e73a7ea03b327ce67d8325d2f08b7d4652c7dc80a42f748f86` |

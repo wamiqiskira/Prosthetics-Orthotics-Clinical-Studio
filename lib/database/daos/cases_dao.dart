@@ -75,7 +75,7 @@ class CasesDao extends DatabaseAccessor<AppDatabase> with _$CasesDaoMixin {
     return trimmed.isEmpty ? null : trimmed;
   }
 
-  /// Idempotently seeds all 11 P&O categories and 91 devices (Part 7).
+  /// Idempotently seeds all 11 P&O categories and 99 devices (Part 7).
   Future<void> ensureDeviceCatalogSeeded() async {
     await transaction<void>(() async {
       for (final SeedDeviceCategory cat in DeviceLibrarySeed.categories) {

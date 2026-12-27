@@ -522,4 +522,87 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'supports searchable device type-ahead, custom brace entry, and closest model selection',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1280, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      try {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: <Override>[
+              appDatabaseProvider.overrideWithValue(db),
+              secureStorageServiceProvider.overrideWithValue(_MemStorage()),
+              connectivityStatusProvider.overrideWith(
+                (ref) => Stream<ConnectivityStatus>.value(
+                  ConnectivityStatus.offline,
+                ),
+              ),
+            ],
+            child: const PoClinicalStudioApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('New record').first);
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 180)),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Patient full name *'),
+          'Custom Brace Patient',
+        );
+
+        final Finder devField = find.byKey(
+          const ValueKey<String>('record_device_search_field'),
+        );
+        await tester.tap(devField);
+        await tester.enterText(devField, 'My Custom Sport Brace');
+        await tester.pumpAndSettle();
+
+        // Tap "Use ... as custom brace / device"
+        await tester.tap(
+          find.byKey(const ValueKey<String>('use_custom_device_option')),
+        );
+        await tester.pumpAndSettle();
+
+        // Open closest model picker and pick Above elbow (AE)
+        await tester.tap(
+          find.byKey(const ValueKey<String>('choose_closest_model_btn')),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('model_picker_search')),
+          'Above elbow',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Above elbow (AE)').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Save record'));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 240)),
+        );
+        await tester.pumpAndSettle();
+
+        final List<Case> cases = await db.select(db.cases).get();
+        expect(cases.length, 1);
+        expect(cases.first.deviceId, isNull);
+        expect(cases.first.deviceNameSnapshot, 'My Custom Sport Brace');
+        expect(
+          cases.first.designJson,
+          contains('"diagram_family":"ae_prosthetic"'),
+        );
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    },
+  );
 }

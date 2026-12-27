@@ -25,7 +25,7 @@ void main() {
   });
 
   test(
-    'seeds complete P&O device catalog idempotently (11 categories, 91 devices)',
+    'seeds complete P&O device catalog idempotently (11 categories, 99 devices)',
     () async {
       // Call a second time to verify idempotency.
       await db.casesDao.ensureDeviceCatalogSeeded();
@@ -34,9 +34,22 @@ void main() {
       final devs = await caseRepo.watchDevices(includeInactive: true).first;
 
       expect(cats.length, 11);
-      expect(devs.length, 91);
+      expect(devs.length, 99);
       expect(cats.where((c) => c.domain == 'prosthetics').length, 2);
       expect(cats.where((c) => c.domain == 'orthotics').length, 9);
+      expect(
+        devs.map((d) => d.id),
+        containsAll(<String>[
+          'dev-orth-kafo-caliper',
+          'dev-orth-fa-ctev',
+          'dev-orth-sp-sio',
+          'dev-orth-sp-halo-vest',
+          'dev-orth-el-humeral-sarmiento',
+          'dev-orth-sh-sewho',
+          'dev-orth-el-ewho',
+          'dev-orth-wh-wo',
+        ]),
+      );
     },
   );
 

@@ -2,6 +2,18 @@
 
 All notable changes to P&O Clinical Studio are documented in this file.
 
+## [1.6.0-beta.1] — 2026-12-27
+
+### Added & Redesigned (31 Clinical Reference-Sheet Models, Single-Humerus AE/ED, Strict 3D Truncation, Searchable Device Bar & Custom Brace Model Picker)
+- **31 Distinct Clinical Measurement Models (`anatomical_diagram_models.dart`, `clinical_sheet_diagram_painter.dart`):** Replaced generic/mismatched diagrams with 31 anatomically faithful technical line-art profiles matching all 5 clinical reference sheets — **Lower Limb Prosthetics (6):** HD, AK, KD, BK, Syme's, Partial Foot; **Upper Limb Prosthetics (7):** SD, AE, ED, BE, WD, Partial Hand, Finger/Thumb; **Lower Limb Orthotics (8):** HKAFO, KAFO, Caliper, KO, AFO, SMO, FO Insoles, CTEV Boots & Bar; **Upper Limb Orthotics (5):** SO/SEWHO, Humeral (HO/Sarmiento), EO/EWHO, WHO/WO, Hand/Finger/Thumb Spica; **Spinal Orthotics (5):** CO, CTO, TLSO/Scoliosis, LSO/SIO, Halo-Vest.
+- **Clinical Reference Visual Language (`ClinicalSheetDiagramPainter`, `ClinicalMeasurementKeyBar`):** Clean high-contrast technical line-art outlines, selective osteological landmarks (bony pelvic ring on HD/LSO/SIO, single humerus on AE/ED/HO, plantar footprint on FO/Partial Foot, bilateral Denis Browne boots & bar on CTEV, cranial pin halo on Halo-Vest, live coronal Cobb curve on TLSO/Scoliosis), dashed-oval **Circumference (Tape)** loops with curved wrap arrows, double-ended **Height / Length** dimension arrows, and **M-L / A-P Caliper** widths.
+- **Strict Bone & Level Accuracy (2D & 3D):**
+  - Added `NaturalBoneRenderer.drawHorizontalSingleHumerus` — **AE**, **ED**, and **Humeral (Sarmiento)** now draw **one single humerus bone only** (zero radius, zero ulna, zero forearm!).
+  - Added `AnatomyLevelFilter` to `ProceduralAnatomyMesh` & `Anatomy3dPainter` so **AE/ED** omit forearm/hand/radius/ulna, **BE/WD** omit hand/fingers, **AK/KD** omit tibia/fibula/patella/foot, and **BK/Syme's** omit foot. `AnatomyStudioScreen` auto-selects `family.preferred3dModel` and `family.anatomyLevelFilter` (including `designJson["diagram_family"]` overrides).
+  - Non-tube devices (HD, SD, Partial Hand, Finger/Thumb, Partial Foot, FO, SMO, CTEV, Hand/Finger/Thumb Spica, SO/SEWHO, CO, CTO, Halo-Vest, TLSO/Scoliosis, LSO/SIO) display the clean clinical reference diagram directly at the top with named tape-circumference inputs instead of an irrelevant horizontal limb tube.
+- **Searchable Type-Ahead Device Bar & Custom Brace Closest-Model Selector (`searchable_device_field.dart`, `clinical_record_sheet_screen.dart`, `case_form_screen.dart`):** Replaced static dropdowns with live type-ahead search across device names, codes, and categories (`99` devices total — added Caliper, CTEV Boots & Bar, SIO, Halo-Vest, Humeral/Sarmiento, SEWHO, EWHO, WO). Typing a custom brace name stores `deviceId = null`, `deviceNameSnapshot = customName`, and offers a grouped, searchable **31-model picker** persisted in `designJson["diagram_family"]`.
+- **Verification:** `SECRET_HITS=0`, `OTTOBOCK_LIB_TEST_HITS=0`, `flutter analyze` zero issues, **`97 passed, 0 failed`**, `zipalign -P 16` passed, `apksigner` verified **`v1=true, v2=true, v3=true`** (`--min-sdk-version 21`), Signed Cloud APK **`72.95 MB`** (`76,498,523` bytes, SHA-256 `2e03a16298c80d13d623498eeb680e6daa0aa31c6ee0f423e4ee1d93eaa4428f`).
+
 ## [1.5.0-beta.2] — 2026-12-27
 
 ### Fixed & Improved (APK v1+v2+v3 Signing Compatibility & Clinical Color Scheme Revamp)

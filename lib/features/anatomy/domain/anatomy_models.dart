@@ -1,6 +1,23 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+/// Level-specific anatomical truncation applied inside the 3D Anatomy Studio
+/// so prosthetic levels never render absent distal segments or bones.
+enum AnatomyLevelFilter {
+  full('Full anatomy'),
+  aboveElbow('AE (humerus only)'),
+  elbowDisart('ED (humerus to epicondyles)'),
+  belowElbow('BE (elbow + forearm stump)'),
+  wristDisart('WD (forearm to styloids)'),
+  aboveKnee('AK (femur only)'),
+  kneeDisart('KD (femur to condyles)'),
+  belowKnee('BK (knee + shank stump)'),
+  symes("Syme's (shank to malleoli)");
+
+  const AnatomyLevelFilter(this.label);
+  final String label;
+}
+
 /// All 8 anatomical models required by Part 10.1.
 enum AnatomyModelId {
   fullBody('full_body', 'Full human body'),
