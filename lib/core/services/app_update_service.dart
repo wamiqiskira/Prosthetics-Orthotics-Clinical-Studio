@@ -157,7 +157,7 @@ class AppUpdateInfo {
       apkSizeBytes: (apkAsset['size'] as num?)?.toInt() ?? 0,
       htmlUrl:
           (json['html_url'] as String?) ??
-          'https://github.com/wamiqiskira/STUMP/releases/tag/$tag',
+          'https://github.com/wamiqiskira/Prosthetics-Orthotics-Clinical-Studio/releases/tag/$tag',
       expectedSha256: sha256Hex,
     );
   }
@@ -168,7 +168,7 @@ class AppUpdateService {
   AppUpdateService({
     Dio? dio,
     String releasesEndpoint =
-        'https://api.github.com/repos/wamiqiskira/STUMP/releases?per_page=5',
+        'https://api.github.com/repos/wamiqiskira/Prosthetics-Orthotics-Clinical-Studio/releases?per_page=5',
   }) : _dio = dio ?? ResilientHttpClient.createDio(),
        _releasesEndpoint = releasesEndpoint;
 
