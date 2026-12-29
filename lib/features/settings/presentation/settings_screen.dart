@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/services/app_providers.dart';
+import '../../../core/services/app_update_service.dart';
 import '../../../core/services/connectivity_service.dart';
 import '../../../core/widgets/clinical_card.dart';
 import '../../../core/widgets/offline_status_banner.dart';
@@ -41,6 +42,7 @@ class SettingsScreen extends ConsumerWidget {
     );
     final AuthSession? session = ref.watch(authSessionProvider).valueOrNull;
     final SiwcSession? siwcSession = ref.watch(siwcSessionProvider).valueOrNull;
+    final AppUpdateState updateState = ref.watch(appUpdateControllerProvider);
     final bool isWide = MediaQuery.sizeOf(context).width >= 840;
 
     return Scaffold(
@@ -199,6 +201,136 @@ class SettingsScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Text(
+                                'Software updates',
+                                style: theme.textTheme.titleMedium,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                'v${AppConstants.appVersion}',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: AppTypography.tabularFigures,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Checks GitHub Releases and verifies SHA-256 checksums before launching the Android package installer.',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        if (updateState.statusMessage != null) ...<Widget>[
+                          const SizedBox(height: 10),
+                          Text(
+                            updateState.statusMessage!,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ],
+                        if (updateState.errorMessage != null) ...<Widget>[
+                          const SizedBox(height: 10),
+                          Text(
+                            updateState.errorMessage!,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                        if (updateState.downloading) ...<Widget>[
+                          const SizedBox(height: 10),
+                          LinearProgressIndicator(
+                            value:
+                                updateState.progress > 0
+                                    ? updateState.progress
+                                    : null,
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: <Widget>[
+                            OutlinedButton.icon(
+                              onPressed:
+                                  updateState.checking ||
+                                          updateState.downloading
+                                      ? null
+                                      : () =>
+                                          ref
+                                              .read(
+                                                appUpdateControllerProvider
+                                                    .notifier,
+                                              )
+                                              .checkForUpdates(),
+                              icon:
+                                  updateState.checking
+                                      ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                      : const Icon(
+                                        Icons.system_update_rounded,
+                                        size: 18,
+                                      ),
+                              label: Text(
+                                updateState.checking
+                                    ? 'Checking...'
+                                    : 'Check for updates',
+                              ),
+                            ),
+                            if (updateState.hasUpdate)
+                              FilledButton.icon(
+                                onPressed:
+                                    updateState.downloading
+                                        ? null
+                                        : () =>
+                                            ref
+                                                .read(
+                                                  appUpdateControllerProvider
+                                                      .notifier,
+                                                )
+                                                .downloadAndInstall(),
+                                icon: const Icon(
+                                  Icons.download_for_offline_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  updateState.downloading
+                                      ? 'Downloading...'
+                                      : 'Download & install v${updateState.availableUpdate!.version}',
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ClinicalCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
                         Text(
                           'Application & licensing',
                           style: theme.textTheme.titleMedium,
@@ -219,6 +351,11 @@ class SettingsScreen extends ConsumerWidget {
                         const _DiagRow(
                           label: 'Open-source license',
                           value: AppConstants.licenseName,
+                        ),
+                        const _DiagRow(
+                          label: '3D anatomy atlas',
+                          value:
+                              'Écorché / BodyParts3D / Z-Anatomy (CC BY-SA 4.0)',
                         ),
                         _DiagRow(
                           label: 'AI provider',

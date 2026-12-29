@@ -10,6 +10,7 @@ import '../../cases/presentation/widgets/searchable_device_field.dart';
 import '../domain/anatomical_diagram_models.dart';
 import 'anatomical_diagram_painter.dart';
 import 'clinical_sheet_diagram_painter.dart';
+import 'spinal_brace_sheet_widget.dart';
 
 /// Callback emitting a single measurement change from any anatomical diagram pill.
 typedef DiagramValueChanged =
@@ -57,8 +58,6 @@ class _InteractiveMeasurementDiagramsState
   String _activeSide = 'right';
   int? _activeCircIndex;
   int? _activeLongIndex;
-  TransverseSpinalLevel _activeSpinalLevel = TransverseSpinalLevel.waist;
-  int? _activeTransverseMetric; // 0=Circ, 1=ML, 2=AP
 
   final Map<String, TextEditingController> _controllers =
       <String, TextEditingController>{};
@@ -430,356 +429,485 @@ class _InteractiveMeasurementDiagramsState
         ),
         const SizedBox(height: 14),
 
-        // 1. Transverse Plane Axial Cross-Section (Spine) OR Horizontal Limb Tube
-        //    (Hidden for non-tube devices like HD, SD, Finger, Partial Hand, FO, CO, CTO, Halo-Vest!)
+        // 1. Custom Spinal Brace Measurement Sheet (Anterior Coronal + Lateral Sagittal
+        //    with all 24 articulated vertebrae, ○/△/□ key, Lordosis 0°/15°, Scoliosis
+        //    metrics, and optional collapsible Transverse Axial Cross-Section)
         if (widget.family.isTransverseSpinal)
-          _buildTransverseSpinalCard(context, theme, isDark)
-        else if (widget.family.hasHorizontalTube)
+          SpinalBraceSheetWidget(
+            unit: _unit,
+            valuesByKey: widget.valuesByKey,
+            onValueChanged: widget.onValueChanged,
+            readOnly: widget.readOnly,
+          )
+        else ...<Widget>[
+          if (widget.family.hasHorizontalTube)
+            ClinicalCard(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    alignment: WrapAlignment.spaceBetween,
+                    children: <Widget>[
+                      Text(
+                        widget.family.circumferentialTitle,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          TextButton.icon(
+                            onPressed:
+                                _stationCount > 4
+                                    ? () => setState(() => _stationCount--)
+                                    : null,
+                            icon: const Icon(
+                              Icons.remove_circle_outline,
+                              size: 16,
+                            ),
+                            label: const Text('Level'),
+                          ),
+                          TextButton.icon(
+                            onPressed:
+                                _stationCount < 12
+                                    ? () => setState(() => _stationCount++)
+                                    : null,
+                            icon: const Icon(
+                              Icons.add_circle_outline,
+                              size: 16,
+                            ),
+                            label: const Text('Level'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  Text(
+                    widget.family.isOrthotic
+                        ? 'Intact limb (foot/hand present) • Orthotic landmarks • ${filledCirc.length}/$_stationCount filled • $_unit (saved in mm)'
+                        : '${_activeSide == 'left' ? 'Left' : 'Right'} side • ${filledCirc.length}/$_stationCount filled • spaced ${_stepPreset.label} apart • $_unit (saved in mm)',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontFeatures: AppTypography.tabularFigures,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints c) {
+                      // Ensure at least 78dp per callout station so pills never overlap;
+                      // scrolls smoothly horizontally on narrow phones like a clinical chart!
+                      final double minWidth = math.max(
+                        c.maxWidth,
+                        stations.length * 78.0 + 36.0,
+                      );
+                      const double pillW = 66.0;
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: minWidth,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              RepaintBoundary(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTapUp:
+                                      (TapUpDetails d) => _handleCircCanvasTap(
+                                        d.localPosition,
+                                        minWidth,
+                                        stations,
+                                        isLeft,
+                                      ),
+                                  child: SizedBox(
+                                    width: minWidth,
+                                    height:
+                                        (widget.family ==
+                                                    DiagramFamily.afoOrthotic ||
+                                                widget.family ==
+                                                    DiagramFamily
+                                                        .kafoOrthotic ||
+                                                widget.family ==
+                                                    DiagramFamily
+                                                        .hkafoOrthotic ||
+                                                widget.family ==
+                                                    DiagramFamily
+                                                        .caliperOrthotic)
+                                            ? 236
+                                            : 196,
+                                    child: CustomPaint(
+                                      key: const ValueKey<String>(
+                                        'anatomical_circ_canvas',
+                                      ),
+                                      painter: AnatomicalCircumferentialPainter(
+                                        family: widget.family,
+                                        stations: stations,
+                                        activeIndex: _activeCircIndex,
+                                        filledIndices: filledCirc,
+                                        isLeftSide: isLeft,
+                                        isDark: isDark,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              // Every rounded grey pill is positioned directly beneath its vertical stem!
+                              SizedBox(
+                                height: 60,
+                                width: minWidth,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children:
+                                      stations.map((
+                                        CircumferenceStationSpec st,
+                                      ) {
+                                        final double xFrac =
+                                            AnatomicalCircumferentialPainter.screenXFraction(
+                                              st,
+                                              isLeftSide: isLeft,
+                                            );
+                                        final double left = (xFrac * minWidth -
+                                                pillW / 2)
+                                            .clamp(0.0, minWidth - pillW);
+                                        final bool active =
+                                            _activeCircIndex == st.index;
+                                        final bool filled = filledCirc.contains(
+                                          st.index,
+                                        );
+                                        return Positioned(
+                                          left: left,
+                                          top: 0,
+                                          width: pillW,
+                                          child: _DiagramPillInput(
+                                            key: ValueKey<String>(
+                                              'circ_pill_${st.index}',
+                                            ),
+                                            label: st.offsetLabel,
+                                            unit: _unit,
+                                            width: pillW,
+                                            controller: _ctrlFor(
+                                              st.measurementName,
+                                              _activeSide,
+                                            ),
+                                            focusNode: _focusFor(
+                                              st.measurementName,
+                                              _activeSide,
+                                            ),
+                                            isActive: active,
+                                            isFilled: filled,
+                                            readOnly: widget.readOnly,
+                                            onFocusChange: (bool focused) {
+                                              setState(
+                                                () =>
+                                                    _activeCircIndex =
+                                                        focused
+                                                            ? st.index
+                                                            : null,
+                                              );
+                                            },
+                                            onChanged:
+                                                (String v) => _emitValue(
+                                                  measurementName:
+                                                      st.measurementName,
+                                                  type:
+                                                      MeasurementType
+                                                          .circumference,
+                                                  method:
+                                                      MeasurementMethod
+                                                          .measuringTape,
+                                                  side: _activeSide,
+                                                  rawText: v,
+                                                ),
+                                          ),
+                                        );
+                                      }).toList(),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  if (minScrollHintVisible(context, stations.length))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: <Widget>[
+                          Icon(
+                            Icons.swipe_outlined,
+                            size: 14,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              'Swipe horizontally to reach all 1-inch levels',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 11,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          if (widget.family.hasHorizontalTube) const SizedBox(height: 14),
+
+          // 2. Clean Technical Clinical Reference Diagram (matching the 5 reference sheets)
           ClinicalCard(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  alignment: WrapAlignment.spaceBetween,
-                  children: <Widget>[
-                    Text(
-                      widget.family.circumferentialTitle,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        TextButton.icon(
-                          onPressed:
-                              _stationCount > 4
-                                  ? () => setState(() => _stationCount--)
-                                  : null,
-                          icon: const Icon(
-                            Icons.remove_circle_outline,
-                            size: 16,
-                          ),
-                          label: const Text('Level'),
-                        ),
-                        TextButton.icon(
-                          onPressed:
-                              _stationCount < 12
-                                  ? () => setState(() => _stationCount++)
-                                  : null,
-                          icon: const Icon(Icons.add_circle_outline, size: 16),
-                          label: const Text('Level'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
                 Text(
-                  widget.family.isOrthotic
-                      ? 'Intact limb (foot/hand present) • Orthotic landmarks • ${filledCirc.length}/$_stationCount filled • $_unit (saved in mm)'
-                      : '${_activeSide == 'left' ? 'Left' : 'Right'} side • ${filledCirc.length}/$_stationCount filled • spaced ${_stepPreset.label} apart • $_unit (saved in mm)',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontFeatures: AppTypography.tabularFigures,
+                  widget.family.longitudinalTitle,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
+                const SizedBox(height: 2),
+                Text(
+                  'Enter Height / Length and Circumference values matching the reference diagram ($_unit).',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 8),
+                const ClinicalMeasurementKeyBar(),
                 const SizedBox(height: 12),
                 LayoutBuilder(
                   builder: (BuildContext context, BoxConstraints c) {
-                    // Ensure at least 78dp per callout station so pills never overlap;
-                    // scrolls smoothly horizontally on narrow phones like a clinical chart!
-                    final double minWidth = math.max(
-                      c.maxWidth,
-                      stations.length * 78.0 + 36.0,
-                    );
-                    const double pillW = 66.0;
-                    return SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                    final bool sideBySide = c.maxWidth >= 560;
+                    final Widget diagram = RepaintBoundary(
                       child: SizedBox(
-                        width: minWidth,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            RepaintBoundary(
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTapUp:
-                                    (TapUpDetails d) => _handleCircCanvasTap(
-                                      d.localPosition,
-                                      minWidth,
-                                      stations,
-                                      isLeft,
-                                    ),
-                                child: SizedBox(
-                                  width: minWidth,
-                                  height: 196,
-                                  child: CustomPaint(
-                                    key: const ValueKey<String>(
-                                      'anatomical_circ_canvas',
-                                    ),
-                                    painter: AnatomicalCircumferentialPainter(
-                                      family: widget.family,
-                                      stations: stations,
-                                      activeIndex: _activeCircIndex,
-                                      filledIndices: filledCirc,
-                                      isLeftSide: isLeft,
-                                      isDark: isDark,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            // Every rounded grey pill is positioned directly beneath its vertical stem!
-                            SizedBox(
-                              height: 60,
-                              width: minWidth,
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                children:
-                                    stations.map((CircumferenceStationSpec st) {
-                                      final double xFrac =
-                                          AnatomicalCircumferentialPainter.screenXFraction(
-                                            st,
-                                            isLeftSide: isLeft,
-                                          );
-                                      final double left = (xFrac * minWidth -
-                                              pillW / 2)
-                                          .clamp(0.0, minWidth - pillW);
-                                      final bool active =
-                                          _activeCircIndex == st.index;
-                                      final bool filled = filledCirc.contains(
-                                        st.index,
-                                      );
-                                      return Positioned(
-                                        left: left,
-                                        top: 0,
-                                        width: pillW,
-                                        child: _DiagramPillInput(
-                                          key: ValueKey<String>(
-                                            'circ_pill_${st.index}',
-                                          ),
-                                          label: st.offsetLabel,
-                                          unit: _unit,
-                                          width: pillW,
-                                          controller: _ctrlFor(
-                                            st.measurementName,
-                                            _activeSide,
-                                          ),
-                                          focusNode: _focusFor(
-                                            st.measurementName,
-                                            _activeSide,
-                                          ),
-                                          isActive: active,
-                                          isFilled: filled,
-                                          readOnly: widget.readOnly,
-                                          onFocusChange: (bool focused) {
-                                            setState(
-                                              () =>
-                                                  _activeCircIndex =
-                                                      focused ? st.index : null,
-                                            );
-                                          },
-                                          onChanged:
-                                              (String v) => _emitValue(
-                                                measurementName:
-                                                    st.measurementName,
-                                                type:
-                                                    MeasurementType
-                                                        .circumference,
-                                                method:
-                                                    MeasurementMethod
-                                                        .measuringTape,
-                                                side: _activeSide,
-                                                rawText: v,
-                                              ),
-                                        ),
-                                      );
-                                    }).toList(),
-                              ),
-                            ),
-                          ],
+                        width: double.infinity,
+                        height: 276,
+                        child: CustomPaint(
+                          key: const ValueKey<String>('anatomical_long_canvas'),
+                          size: const Size(double.infinity, 276),
+                          painter: AnatomicalLongitudinalPainter(
+                            family: widget.family,
+                            isLeftAffected: isLeft,
+                            activeFieldIndex: _activeLongIndex,
+                            filledIndices: filledLong,
+                            isDark: isDark,
+                            primaryCobbDeg:
+                                widget.family.isTransverseSpinal
+                                    ? widget.valuesByKey[_keyFor(
+                                      DiagramFamily
+                                          .scoliosisMetrics
+                                          .first
+                                          .label,
+                                      'midline',
+                                    )]
+                                    : null,
+                          ),
                         ),
                       ),
+                    );
+                    final Widget inputs = Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children:
+                          longSpecs.map((spec) {
+                            final bool active = _activeLongIndex == spec.idx;
+                            final bool filled = filledLong.contains(spec.idx);
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: _LabeledPillRow(
+                                key: ValueKey<String>('long_pill_${spec.idx}'),
+                                label: spec.label,
+                                sideTag:
+                                    spec.idx < 2
+                                        ? 'Sound (${spec.side[0].toUpperCase()})'
+                                        : 'Affected (${spec.side[0].toUpperCase()})',
+                                unit: _unit,
+                                controller: _ctrlFor(spec.label, spec.side),
+                                isActive: active,
+                                isFilled: filled,
+                                readOnly: widget.readOnly,
+                                onFocusChange: (bool f) {
+                                  setState(
+                                    () =>
+                                        _activeLongIndex = f ? spec.idx : null,
+                                  );
+                                },
+                                onChanged:
+                                    (String v) => _emitValue(
+                                      measurementName: spec.label,
+                                      type: MeasurementType.landmarkToLandmark,
+                                      method: MeasurementMethod.measuringTape,
+                                      side: spec.side,
+                                      rawText: v,
+                                    ),
+                              ),
+                            );
+                          }).toList(),
+                    );
+
+                    if (sideBySide) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: <Widget>[
+                          Expanded(flex: 5, child: diagram),
+                          const SizedBox(width: 16),
+                          Expanded(flex: 5, child: inputs),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        diagram,
+                        const SizedBox(height: 12),
+                        inputs,
+                      ],
                     );
                   },
                 ),
-                if (minScrollHintVisible(context, stations.length))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: <Widget>[
-                        Icon(
-                          Icons.swipe_outlined,
-                          size: 14,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            'Swipe horizontally to reach all 1-inch levels',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 11,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        if (widget.family.isTransverseSpinal || widget.family.hasHorizontalTube)
-          const SizedBox(height: 14),
-
-        // 2. Clean Technical Clinical Reference Diagram (matching the 5 reference sheets)
-        ClinicalCard(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                widget.family.longitudinalTitle,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Enter Height / Length and Circumference values matching the reference diagram ($_unit).',
-                style: theme.textTheme.bodySmall,
-              ),
-              const SizedBox(height: 8),
-              const ClinicalMeasurementKeyBar(),
-              const SizedBox(height: 12),
-              LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints c) {
-                  final bool sideBySide = c.maxWidth >= 560;
-                  final Widget diagram = RepaintBoundary(
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 276,
-                      child: CustomPaint(
-                        key: const ValueKey<String>('anatomical_long_canvas'),
-                        size: const Size(double.infinity, 276),
-                        painter: AnatomicalLongitudinalPainter(
-                          family: widget.family,
-                          isLeftAffected: isLeft,
-                          activeFieldIndex: _activeLongIndex,
-                          filledIndices: filledLong,
-                          isDark: isDark,
-                          primaryCobbDeg:
-                              widget.family.isTransverseSpinal
-                                  ? widget.valuesByKey[_keyFor(
-                                    DiagramFamily.scoliosisMetrics.first.label,
-                                    'midline',
-                                  )]
-                                  : null,
-                        ),
-                      ),
-                    ),
-                  );
-                  final Widget inputs = Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                if (liveDeltas.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
                     children:
-                        longSpecs.map((spec) {
-                          final bool active = _activeLongIndex == spec.idx;
-                          final bool filled = filledLong.contains(spec.idx);
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: _LabeledPillRow(
-                              key: ValueKey<String>('long_pill_${spec.idx}'),
-                              label: spec.label,
-                              sideTag:
-                                  spec.idx < 2
-                                      ? 'Sound (${spec.side[0].toUpperCase()})'
-                                      : 'Affected (${spec.side[0].toUpperCase()})',
-                              unit: _unit,
-                              controller: _ctrlFor(spec.label, spec.side),
-                              isActive: active,
-                              isFilled: filled,
-                              readOnly: widget.readOnly,
-                              onFocusChange: (bool f) {
-                                setState(
-                                  () => _activeLongIndex = f ? spec.idx : null,
-                                );
-                              },
-                              onChanged:
-                                  (String v) => _emitValue(
-                                    measurementName: spec.label,
-                                    type: MeasurementType.landmarkToLandmark,
-                                    method: MeasurementMethod.measuringTape,
-                                    side: spec.side,
-                                    rawText: v,
+                        liveDeltas
+                            .map(
+                              (String note) => Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primaryContainer,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Text(
+                                  note,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: AppTypography.tabularFigures,
                                   ),
-                            ),
-                          );
-                        }).toList(),
-                  );
-
-                  if (sideBySide) {
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: <Widget>[
-                        Expanded(flex: 5, child: diagram),
-                        const SizedBox(width: 16),
-                        Expanded(flex: 5, child: inputs),
-                      ],
-                    );
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      diagram,
-                      const SizedBox(height: 12),
-                      inputs,
-                    ],
-                  );
-                },
-              ),
-              if (liveDeltas.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children:
-                      liveDeltas
-                          .map(
-                            (String note) => Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primaryContainer,
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Text(
-                                note,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.primary,
-                                  fontWeight: FontWeight.w700,
-                                  fontFeatures: AppTypography.tabularFigures,
                                 ),
                               ),
+                            )
+                            .toList(),
+                  ),
+                ],
+                const Divider(height: 24),
+                // Named Tape Circumference inputs for non-tube models (HD, SD, Partial Hand, Finger, FO, CO, CTO, Halo-Vest, etc.)
+                if (!widget.family.hasHorizontalTube &&
+                    !widget.family.isTransverseSpinal &&
+                    widget.family.defaultStationLabels.isNotEmpty) ...<Widget>[
+                  Text(
+                    'Circumferences (Tape • $_unit)',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children:
+                        widget.family.defaultStationLabels.asMap().entries.map((
+                          MapEntry<int, String> entry,
+                        ) {
+                          final String mName =
+                              '${widget.family.shortLabel} Circ @ ${entry.value}';
+                          final bool filled = widget.valuesByKey.containsKey(
+                            _keyFor(mName, _activeSide),
+                          );
+                          return _DiagramPillInput(
+                            key: ValueKey<String>('non_tube_circ_${entry.key}'),
+                            label: entry.value,
+                            unit: _unit,
+                            width: 142,
+                            controller: _ctrlFor(mName, _activeSide),
+                            isActive: false,
+                            isFilled: filled,
+                            readOnly: widget.readOnly,
+                            onFocusChange: (_) {},
+                            onChanged:
+                                (String v) => _emitValue(
+                                  measurementName: mName,
+                                  type: MeasurementType.circumference,
+                                  method: MeasurementMethod.measuringTape,
+                                  side: _activeSide,
+                                  rawText: v,
+                                ),
+                          );
+                        }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  const Divider(height: 16),
+                ],
+                if (widget.family.isTransverseSpinal) ...<Widget>[
+                  Text(
+                    'Scoliosis clinical parameters (Cobb, ATR, Risser)',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Primary Cobb angle updates the coronal spine diagram live above.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children:
+                        DiagramFamily.scoliosisMetrics.map((
+                          ScoliosisMetricSpec metric,
+                        ) {
+                          final String unitText =
+                              metric.isAngle
+                                  ? 'deg'
+                                  : (metric.unit == 'score' ? 'score' : _unit);
+                          final String? override =
+                              metric.isAngle
+                                  ? 'deg'
+                                  : (metric.unit == 'score' ? 'score' : null);
+                          final bool filled = widget.valuesByKey.containsKey(
+                            _keyFor(metric.label, 'midline'),
+                          );
+                          return _DiagramPillInput(
+                            key: ValueKey<String>('scol_pill_${metric.code}'),
+                            label: metric.label,
+                            unit: unitText,
+                            width: 148,
+                            controller: _ctrlFor(
+                              metric.label,
+                              'midline',
+                              unitOverride: override,
                             ),
-                          )
-                          .toList(),
-                ),
-              ],
-              const Divider(height: 24),
-              // Named Tape Circumference inputs for non-tube models (HD, SD, Partial Hand, Finger, FO, CO, CTO, Halo-Vest, etc.)
-              if (!widget.family.hasHorizontalTube &&
-                  !widget.family.isTransverseSpinal &&
-                  widget.family.defaultStationLabels.isNotEmpty) ...<Widget>[
+                            isActive: false,
+                            isFilled: filled,
+                            readOnly: widget.readOnly,
+                            onFocusChange: (_) {},
+                            onChanged:
+                                (String v) => _emitValue(
+                                  measurementName: metric.label,
+                                  type: metric.type,
+                                  method: metric.method,
+                                  side: 'midline',
+                                  rawText: v,
+                                  unitOverride: override,
+                                ),
+                          );
+                        }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  const Divider(height: 16),
+                ],
                 Text(
-                  'Circumferences (Tape • $_unit)',
+                  'Calliper diameters (AP / ML / Angles)',
                   style: theme.textTheme.titleSmall,
                 ),
                 const SizedBox(height: 10),
@@ -787,282 +915,44 @@ class _InteractiveMeasurementDiagramsState
                   spacing: 10,
                   runSpacing: 10,
                   children:
-                      widget.family.defaultStationLabels.asMap().entries.map((
-                        MapEntry<int, String> entry,
+                      widget.family.diameterSpecs.map((
+                        DiagramDiameterSpec spec,
                       ) {
-                        final String mName =
-                            '${widget.family.shortLabel} Circ @ ${entry.value}';
+                        final String effectiveUnit = spec.unitOverride ?? _unit;
                         final bool filled = widget.valuesByKey.containsKey(
-                          _keyFor(mName, _activeSide),
+                          _keyFor(spec.label, _activeSide),
                         );
                         return _DiagramPillInput(
-                          key: ValueKey<String>('non_tube_circ_${entry.key}'),
-                          label: entry.value,
-                          unit: _unit,
+                          key: ValueKey<String>('diam_pill_${spec.code}'),
+                          label: spec.label,
+                          unit: effectiveUnit,
                           width: 142,
-                          controller: _ctrlFor(mName, _activeSide),
+                          controller: _ctrlFor(
+                            spec.label,
+                            _activeSide,
+                            unitOverride: spec.unitOverride,
+                          ),
                           isActive: false,
                           isFilled: filled,
                           readOnly: widget.readOnly,
                           onFocusChange: (_) {},
                           onChanged:
                               (String v) => _emitValue(
-                                measurementName: mName,
-                                type: MeasurementType.circumference,
-                                method: MeasurementMethod.measuringTape,
+                                measurementName: spec.label,
+                                type: spec.type,
+                                method: spec.method,
                                 side: _activeSide,
                                 rawText: v,
+                                unitOverride: spec.unitOverride,
                               ),
                         );
                       }).toList(),
                 ),
-                const SizedBox(height: 12),
-                const Divider(height: 16),
               ],
-              if (widget.family.isTransverseSpinal) ...<Widget>[
-                Text(
-                  'Scoliosis clinical parameters (Cobb, ATR, Risser)',
-                  style: theme.textTheme.titleSmall,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Primary Cobb angle updates the coronal spine diagram live above.',
-                  style: theme.textTheme.bodySmall,
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children:
-                      DiagramFamily.scoliosisMetrics.map((
-                        ScoliosisMetricSpec metric,
-                      ) {
-                        final String unitText =
-                            metric.isAngle
-                                ? 'deg'
-                                : (metric.unit == 'score' ? 'score' : _unit);
-                        final String? override =
-                            metric.isAngle
-                                ? 'deg'
-                                : (metric.unit == 'score' ? 'score' : null);
-                        final bool filled = widget.valuesByKey.containsKey(
-                          _keyFor(metric.label, 'midline'),
-                        );
-                        return _DiagramPillInput(
-                          key: ValueKey<String>('scol_pill_${metric.code}'),
-                          label: metric.label,
-                          unit: unitText,
-                          width: 148,
-                          controller: _ctrlFor(
-                            metric.label,
-                            'midline',
-                            unitOverride: override,
-                          ),
-                          isActive: false,
-                          isFilled: filled,
-                          readOnly: widget.readOnly,
-                          onFocusChange: (_) {},
-                          onChanged:
-                              (String v) => _emitValue(
-                                measurementName: metric.label,
-                                type: metric.type,
-                                method: metric.method,
-                                side: 'midline',
-                                rawText: v,
-                                unitOverride: override,
-                              ),
-                        );
-                      }).toList(),
-                ),
-                const SizedBox(height: 12),
-                const Divider(height: 16),
-              ],
-              Text(
-                'Calliper diameters (AP / ML / Angles)',
-                style: theme.textTheme.titleSmall,
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children:
-                    widget.family.diameterSpecs.map((DiagramDiameterSpec spec) {
-                      final String effectiveUnit = spec.unitOverride ?? _unit;
-                      final bool filled = widget.valuesByKey.containsKey(
-                        _keyFor(spec.label, _activeSide),
-                      );
-                      return _DiagramPillInput(
-                        key: ValueKey<String>('diam_pill_${spec.code}'),
-                        label: spec.label,
-                        unit: effectiveUnit,
-                        width: 142,
-                        controller: _ctrlFor(
-                          spec.label,
-                          _activeSide,
-                          unitOverride: spec.unitOverride,
-                        ),
-                        isActive: false,
-                        isFilled: filled,
-                        readOnly: widget.readOnly,
-                        onFocusChange: (_) {},
-                        onChanged:
-                            (String v) => _emitValue(
-                              measurementName: spec.label,
-                              type: spec.type,
-                              method: spec.method,
-                              side: _activeSide,
-                              rawText: v,
-                              unitOverride: spec.unitOverride,
-                            ),
-                      );
-                    }).toList(),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTransverseSpinalCard(
-    BuildContext context,
-    ThemeData theme,
-    bool isDark,
-  ) {
-    final TransverseSpinalLevel lvl = _activeSpinalLevel;
-    return ClinicalCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(
-            widget.family.circumferentialTitle,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Axial view (Anterior top, Posterior bottom) — select level to record Circumference, ML, and AP ($_unit).',
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children:
-                  TransverseSpinalLevel.values
-                      .map(
-                        (TransverseSpinalLevel item) => Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            key: ValueKey<String>('spinal_level_${item.value}'),
-                            label: Text(item.label),
-                            selected: _activeSpinalLevel == item,
-                            onSelected:
-                                (_) =>
-                                    setState(() => _activeSpinalLevel = item),
-                          ),
-                        ),
-                      )
-                      .toList(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          RepaintBoundary(
-            child: SizedBox(
-              width: double.infinity,
-              height: 210,
-              child: CustomPaint(
-                key: const ValueKey<String>('transverse_spinal_canvas'),
-                size: const Size(double.infinity, 210),
-                painter: TransverseSpinalDiagramPainter(
-                  level: lvl,
-                  isDark: isDark,
-                  activeMetric: _activeTransverseMetric,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            alignment: WrapAlignment.center,
-            children: <Widget>[
-              _DiagramPillInput(
-                key: ValueKey<String>('spinal_circ_${lvl.value}'),
-                label: 'Circumference',
-                unit: _unit,
-                width: 112,
-                controller: _ctrlFor(lvl.circumferenceName, 'midline'),
-                isActive: _activeTransverseMetric == 0,
-                isFilled: widget.valuesByKey.containsKey(
-                  _keyFor(lvl.circumferenceName, 'midline'),
-                ),
-                readOnly: widget.readOnly,
-                onFocusChange:
-                    (bool f) =>
-                        setState(() => _activeTransverseMetric = f ? 0 : null),
-                onChanged:
-                    (String v) => _emitValue(
-                      measurementName: lvl.circumferenceName,
-                      type: MeasurementType.circumference,
-                      method: MeasurementMethod.measuringTape,
-                      side: 'midline',
-                      rawText: v,
-                    ),
-              ),
-              _DiagramPillInput(
-                key: ValueKey<String>('spinal_ml_${lvl.value}'),
-                label: 'ML width',
-                unit: _unit,
-                width: 112,
-                controller: _ctrlFor(lvl.mlName, 'midline'),
-                isActive: _activeTransverseMetric == 1,
-                isFilled: widget.valuesByKey.containsKey(
-                  _keyFor(lvl.mlName, 'midline'),
-                ),
-                readOnly: widget.readOnly,
-                onFocusChange:
-                    (bool f) =>
-                        setState(() => _activeTransverseMetric = f ? 1 : null),
-                onChanged:
-                    (String v) => _emitValue(
-                      measurementName: lvl.mlName,
-                      type: MeasurementType.mlDiameter,
-                      method: MeasurementMethod.anthropometer,
-                      side: 'midline',
-                      rawText: v,
-                    ),
-              ),
-              _DiagramPillInput(
-                key: ValueKey<String>('spinal_ap_${lvl.value}'),
-                label: 'AP depth',
-                unit: _unit,
-                width: 112,
-                controller: _ctrlFor(lvl.apName, 'midline'),
-                isActive: _activeTransverseMetric == 2,
-                isFilled: widget.valuesByKey.containsKey(
-                  _keyFor(lvl.apName, 'midline'),
-                ),
-                readOnly: widget.readOnly,
-                onFocusChange:
-                    (bool f) =>
-                        setState(() => _activeTransverseMetric = f ? 2 : null),
-                onChanged:
-                    (String v) => _emitValue(
-                      measurementName: lvl.apName,
-                      type: MeasurementType.apDiameter,
-                      method: MeasurementMethod.anthropometer,
-                      side: 'midline',
-                      rawText: v,
-                    ),
-              ),
-            ],
           ),
         ],
-      ),
+      ],
     );
   }
 

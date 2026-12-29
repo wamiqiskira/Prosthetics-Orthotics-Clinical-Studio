@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/clinical_constants.dart';
 import '../../../core/services/app_providers.dart';
+import '../../../core/services/app_update_service.dart';
 import '../../../core/services/connectivity_service.dart';
 import '../../../core/widgets/clinical_card.dart';
 import '../../../core/widgets/clinical_empty_state.dart';
@@ -114,6 +115,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       _homeRecordsProvider,
     );
     final AsyncValue<SyncSummary> syncAsync = ref.watch(syncSummaryProvider);
+    final ConnectivityStatus connectivity =
+        ref.watch(connectivityStatusProvider).valueOrNull ??
+        ConnectivityStatus.offline;
+    final AppUpdateState updateState = ref.watch(appUpdateControllerProvider);
+    if (connectivity == ConnectivityStatus.online) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref
+            .read(appUpdateControllerProvider.notifier)
+            .autoCheckOnceIfOnline(isOnline: true);
+      });
+    }
     final String searchQuery = ref.watch(dashboardSearchQueryProvider);
 
     return Scaffold(
@@ -172,6 +185,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
+                  if (updateState.hasUpdate && !updateState.bannerDismissed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _AppUpdateBanner(
+                        state: updateState,
+                        onDownload:
+                            () =>
+                                ref
+                                    .read(appUpdateControllerProvider.notifier)
+                                    .downloadAndInstall(),
+                        onDismiss:
+                            () =>
+                                ref
+                                    .read(appUpdateControllerProvider.notifier)
+                                    .dismissBanner(),
+                      ),
+                    ),
                   // Instant search (Notes-style)
                   TextField(
                     controller: _searchController,
@@ -587,6 +617,94 @@ class _CompactStatPill extends StatelessWidget {
           ),
           const SizedBox(width: 5),
           Text(label, style: theme.textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppUpdateBanner extends StatelessWidget {
+  const _AppUpdateBanner({
+    required this.state,
+    required this.onDownload,
+    required this.onDismiss,
+  });
+
+  final AppUpdateState state;
+  final VoidCallback onDownload;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final AppUpdateInfo info = state.availableUpdate!;
+    return ClinicalCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                Icons.system_update_rounded,
+                size: 20,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Update available: v${info.version} (${info.sizeLabel})',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      state.errorMessage ??
+                          state.statusMessage ??
+                          'SHA-256 verified APK from GitHub Releases.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color:
+                            state.errorMessage != null
+                                ? theme.colorScheme.error
+                                : null,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              if (!state.downloading)
+                IconButton(
+                  tooltip: 'Dismiss',
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  onPressed: onDismiss,
+                ),
+            ],
+          ),
+          if (state.downloading) ...<Widget>[
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: state.progress > 0 ? state.progress : null,
+            ),
+          ] else ...<Widget>[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: onDownload,
+                icon: const Icon(Icons.download_for_offline_rounded, size: 18),
+                label: Text(
+                  state.errorMessage != null
+                      ? 'Retry download'
+                      : 'Download & install',
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

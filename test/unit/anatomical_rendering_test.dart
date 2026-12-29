@@ -7,6 +7,7 @@ import 'package:po_clinical_studio/features/anatomy/domain/anatomy_models.dart';
 import 'package:po_clinical_studio/features/anatomy/presentation/anatomy_3d_painter.dart';
 import 'package:po_clinical_studio/features/measurements/domain/anatomical_diagram_models.dart';
 import 'package:po_clinical_studio/features/measurements/presentation/anatomical_diagram_painter.dart';
+import 'package:po_clinical_studio/features/measurements/presentation/spinal_brace_sheet_widget.dart';
 
 void main() {
   test('ProceduralAnatomyMesh provides rich 3D bones for all 8 models', () {
@@ -135,6 +136,25 @@ void main() {
             isDark: isDark,
             activeMetric: 1,
           ).paint(canvas, const Size(380, 210));
+          rec.endRecording().dispose();
+        }
+      }
+
+      // Verify exact Spinal Brace Measurement Sheet (all 24 vertebrae, ○/△/□)
+      for (final bool isDark in <bool>[false, true]) {
+        for (final bool sideBySide in <bool>[false, true]) {
+          final ui.PictureRecorder rec = ui.PictureRecorder();
+          final Canvas canvas = Canvas(rec);
+          SpinalBraceSheetPainter(
+            isDark: isDark,
+            sideBySide: sideBySide,
+            activeKey: 'waist',
+            filledKeys: const <String>{'axilla', 'waist', 'trochanter'},
+            primaryCobbDeg: 32.0,
+          ).paint(
+            canvas,
+            sideBySide ? const Size(760, 420) : const Size(360, 740),
+          );
           rec.endRecording().dispose();
         }
       }

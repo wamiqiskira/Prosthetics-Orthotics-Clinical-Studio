@@ -1338,8 +1338,16 @@ class AnatomicalBonePaths {
     );
   }
 
-  /// High-detail lateral-profile plantigrade intact foot (calcaneus, talus dome,
-  /// medial arch, metatarsal rays, and toes at 90° to tibia/fibula) for orthotics.
+  /// High-detail lateral-profile 90° plantigrade intact foot osteology
+  /// (talus trochlea + neck, calcaneus heel tuberosity, tarsal keystone arch,
+  /// metatarsal shafts & MTH heads, and hallux/lesser phalanges) for AFO, KAFO,
+  /// HKAFO, and Caliper horizontal diagrams.
+  ///
+  /// Coordinate frame (proximal leg extends to +X / right, ankle mortise at
+  /// `(ankleX, ankleY)`):
+  /// - Posterior / plantar heel sits at `(ankleX - heelBack, ankleY + heelDrop)`.
+  /// - Anterior / dorsal instep curves upward-left from `(ankleX, ankleY - shinHalf)`.
+  /// - Forefoot / toes rise upward (~78°–85° plantigrade) toward `(ankleX - toeBack, ankleY - footReach)`.
   static void drawHorizontalIntactFoot(
     Canvas canvas, {
     required double ankleX,
@@ -1347,126 +1355,305 @@ class AnatomicalBonePaths {
     required double footLength,
     required double footHeight,
     required bool isDark,
+    bool drawTissueEnvelope = false,
   }) {
-    // Foot projects downward/forward (plantigrade 90° perpendicular to horizontal shin)
-    // Heel lies posterior (positive Y), toes project anterior (negative Y).
-    final Path tissue =
+    // Use proportional clinical foot geometry relative to ankle mortise:
+    // footHeight ≈ shin half-height (~36-44 px), footLength ≈ total upward reach (~95-115 px).
+    final double reach = math.max(footLength, footHeight * 2.35);
+    final double depth = math.max(footHeight * 1.15, reach * 0.42);
+
+    if (drawTissueEnvelope) {
+      final Path tissue = buildHorizontalFootContour(
+        ankleX: ankleX,
+        ankleY: ankleY,
+        shinHalfH: footHeight * 0.56,
+        footReach: reach,
+        footDepth: depth,
+      );
+      NaturalBoneRenderer.drawSculptedTissue(
+        canvas,
+        tissue,
+        bounds: tissue.getBounds(),
+        isDark: isDark,
+        vertical: false,
+      );
+    }
+
+    // 1. Calcaneus (posterior/plantar heel bone with calcaneal tuberosity)
+    final Path calcaneus =
         Path()
-          ..moveTo(ankleX + footLength * 0.16, ankleY - footHeight * 0.32)
-          ..quadraticBezierTo(
-            ankleX - footLength * 0.26,
-            ankleY - footHeight * 0.56,
-            ankleX - footLength * 0.48,
-            ankleY - footHeight * 0.96,
+          ..moveTo(ankleX + depth * 0.04, ankleY + footHeight * 0.16)
+          ..cubicTo(
+            ankleX - depth * 0.24,
+            ankleY + footHeight * 0.12,
+            ankleX - depth * 0.62,
+            ankleY + footHeight * 0.18,
+            ankleX - depth * 0.78,
+            ankleY + footHeight * 0.44,
           )
           ..cubicTo(
-            ankleX - footLength * 0.58,
-            ankleY - footHeight * 1.16,
-            ankleX - footLength * 0.78,
-            ankleY - footHeight * 1.06,
-            ankleX - footLength * 0.74,
-            ankleY - footHeight * 0.66,
+            ankleX - depth * 0.88,
+            ankleY + footHeight * 0.64,
+            ankleX - depth * 0.72,
+            ankleY + footHeight * 0.86,
+            ankleX - depth * 0.42,
+            ankleY + footHeight * 0.84,
           )
-          ..quadraticBezierTo(
-            ankleX - footLength * 0.68,
-            ankleY - footHeight * 0.14,
-            ankleX - footLength * 0.60,
-            ankleY + footHeight * 0.36,
-          )
-          ..quadraticBezierTo(
-            ankleX - footLength * 0.52,
+          ..cubicTo(
+            ankleX - depth * 0.10,
+            ankleY + footHeight * 0.82,
+            ankleX + depth * 0.16,
             ankleY + footHeight * 0.62,
-            ankleX - footLength * 0.16,
-            ankleY + footHeight * 0.52,
-          )
-          ..quadraticBezierTo(
-            ankleX + footLength * 0.18,
-            ankleY + footHeight * 0.46,
-            ankleX + footLength * 0.26,
-            ankleY + footHeight * 0.08,
-          )
-          ..close();
-
-    NaturalBoneRenderer.drawSculptedTissue(
-      canvas,
-      tissue,
-      bounds: tissue.getBounds(),
-      isDark: isDark,
-      vertical: false,
-    );
-
-    // Calcaneus + talus body
-    final Path hindfoot =
-        Path()
-          ..moveTo(ankleX + footLength * 0.06, ankleY - footHeight * 0.16)
-          ..quadraticBezierTo(
-            ankleX - footLength * 0.18,
-            ankleY - footHeight * 0.22,
-            ankleX - footLength * 0.32,
-            ankleY + footHeight * 0.08,
-          )
-          ..quadraticBezierTo(
-            ankleX - footLength * 0.36,
-            ankleY + footHeight * 0.38,
-            ankleX - footLength * 0.12,
-            ankleY + footHeight * 0.42,
-          )
-          ..quadraticBezierTo(
-            ankleX + footLength * 0.10,
-            ankleY + footHeight * 0.36,
-            ankleX + footLength * 0.12,
-            ankleY + footHeight * 0.04,
+            ankleX + depth * 0.14,
+            ankleY + footHeight * 0.34,
           )
           ..close();
     NaturalBoneRenderer.drawNaturalBone(
       canvas,
-      hindfoot,
-      bounds: hindfoot.getBounds(),
-      isDark: isDark,
-      vertical: false,
-      strokeWidth: 1.0,
-    );
-
-    // Metatarsal arch extending to phalanges / toes
-    final Path arch =
-        Path()
-          ..moveTo(ankleX - footLength * 0.22, ankleY - footHeight * 0.14)
-          ..quadraticBezierTo(
-            ankleX - footLength * 0.40,
-            ankleY - footHeight * 0.54,
-            ankleX - footLength * 0.58,
-            ankleY - footHeight * 0.88,
-          )
-          ..quadraticBezierTo(
-            ankleX - footLength * 0.66,
-            ankleY - footHeight * 0.82,
-            ankleX - footLength * 0.60,
-            ankleY - footHeight * 0.58,
-          )
-          ..quadraticBezierTo(
-            ankleX - footLength * 0.46,
-            ankleY - footHeight * 0.20,
-            ankleX - footLength * 0.32,
-            ankleY + footHeight * 0.10,
-          )
-          ..close();
-    NaturalBoneRenderer.drawNaturalBone(
-      canvas,
-      arch,
-      bounds: arch.getBounds(),
+      calcaneus,
+      bounds: calcaneus.getBounds(),
       isDark: isDark,
       vertical: false,
       strokeWidth: 0.95,
     );
 
-    // Articulating talocrural cartilage glow
+    // 2. Talus (trochlear dome seated in tibial mortise + anterior talar neck/head)
+    final Path talus =
+        Path()
+          ..moveTo(ankleX + depth * 0.12, ankleY - footHeight * 0.18)
+          ..cubicTo(
+            ankleX + depth * 0.14,
+            ankleY + footHeight * 0.18,
+            ankleX - depth * 0.16,
+            ankleY + footHeight * 0.24,
+            ankleX - depth * 0.34,
+            ankleY + footHeight * 0.06,
+          )
+          ..cubicTo(
+            ankleX - depth * 0.46,
+            ankleY - footHeight * 0.12,
+            ankleX - depth * 0.40,
+            ankleY - footHeight * 0.42,
+            ankleX - depth * 0.20,
+            ankleY - footHeight * 0.50,
+          )
+          ..cubicTo(
+            ankleX - depth * 0.02,
+            ankleY - footHeight * 0.54,
+            ankleX + depth * 0.10,
+            ankleY - footHeight * 0.36,
+            ankleX + depth * 0.12,
+            ankleY - footHeight * 0.18,
+          )
+          ..close();
+    NaturalBoneRenderer.drawNaturalBone(
+      canvas,
+      talus,
+      bounds: talus.getBounds(),
+      isDark: isDark,
+      vertical: false,
+      strokeWidth: 0.95,
+    );
+
+    // Talocrural (ankle) articular cartilage highlight
     NaturalBoneRenderer.drawArticularCartilage(
       canvas,
-      Offset(ankleX + footLength * 0.04, ankleY - footHeight * 0.08),
-      footLength * 0.11,
+      Offset(ankleX + depth * 0.10, ankleY - footHeight * 0.04),
+      depth * 0.10,
       footHeight * 0.22,
       isDark: isDark,
     );
+
+    // 3. Midfoot Tarsals (Navicular + Cuneiforms + Cuboid arch keystone)
+    final Path tarsals =
+        Path()
+          ..moveTo(ankleX - depth * 0.24, ankleY - footHeight * 0.44)
+          ..cubicTo(
+            ankleX - depth * 0.52,
+            ankleY - footHeight * 0.40,
+            ankleX - depth * 0.72,
+            ankleY - footHeight * 0.10,
+            ankleX - depth * 0.66,
+            ankleY + footHeight * 0.12,
+          )
+          ..cubicTo(
+            ankleX - depth * 0.54,
+            ankleY + footHeight * 0.20,
+            ankleX - depth * 0.36,
+            ankleY + footHeight * 0.08,
+            ankleX - depth * 0.36,
+            ankleY - footHeight * 0.16,
+          )
+          ..cubicTo(
+            ankleX - depth * 0.36,
+            ankleY - footHeight * 0.32,
+            ankleX - depth * 0.48,
+            ankleY - footHeight * 0.54,
+            ankleX - depth * 0.58,
+            ankleY - footHeight * 0.72,
+          )
+          ..quadraticBezierTo(
+            ankleX - depth * 0.34,
+            ankleY - footHeight * 0.78,
+            ankleX - depth * 0.20,
+            ankleY - footHeight * 0.56,
+          )
+          ..close();
+    NaturalBoneRenderer.drawNaturalBone(
+      canvas,
+      tarsals,
+      bounds: tarsals.getBounds(),
+      isDark: isDark,
+      vertical: false,
+      strokeWidth: 0.85,
+    );
+
+    // 4. Metatarsals (layered plantar/lateral ray + primary stout 1st metatarsal)
+    void drawBoneRay(
+      Offset p0,
+      Offset p1,
+      double w0,
+      double w1, {
+      double opacity = 1.0,
+    }) {
+      final Offset d = p1 - p0;
+      final double len = math.max(1.0, d.distance);
+      final Offset n = Offset(-d.dy / len, d.dx / len);
+      final Offset mid = Offset((p0.dx + p1.dx) / 2, (p0.dy + p1.dy) / 2);
+      final double wMid = math.min(w0, w1) * 0.72;
+      final Path ray =
+          Path()
+            ..moveTo(p0.dx + n.dx * w0, p0.dy + n.dy * w0)
+            ..quadraticBezierTo(
+              mid.dx + n.dx * wMid,
+              mid.dy + n.dy * wMid,
+              p1.dx + n.dx * w1,
+              p1.dy + n.dy * w1,
+            )
+            ..arcToPoint(
+              Offset(p1.dx - n.dx * w1, p1.dy - n.dy * w1),
+              radius: Radius.circular(w1 * 1.1),
+            )
+            ..quadraticBezierTo(
+              mid.dx - n.dx * wMid,
+              mid.dy - n.dy * wMid,
+              p0.dx - n.dx * w0,
+              p0.dy - n.dy * w0,
+            )
+            ..arcToPoint(
+              Offset(p0.dx + n.dx * w0, p0.dy + n.dy * w0),
+              radius: Radius.circular(w0 * 1.1),
+            )
+            ..close();
+      NaturalBoneRenderer.drawNaturalBone(
+        canvas,
+        ray,
+        bounds: ray.getBounds(),
+        isDark: isDark,
+        vertical: true,
+        opacity: opacity,
+        strokeWidth: 0.8,
+      );
+    }
+
+    // Secondary metatarsal ray (background)
+    final Offset mt2Base = Offset(ankleX - depth * 0.56, ankleY - reach * 0.20);
+    final Offset mt2Head = Offset(ankleX - depth * 0.86, ankleY - reach * 0.62);
+    drawBoneRay(
+      mt2Base,
+      mt2Head,
+      footHeight * 0.085,
+      footHeight * 0.095,
+      opacity: 0.78,
+    );
+
+    // Primary stout 1st metatarsal (dorsal-medial arch to 1st MTH ball)
+    final Offset mt1Base = Offset(ankleX - depth * 0.42, ankleY - reach * 0.26);
+    final Offset mt1Head = Offset(ankleX - depth * 0.78, ankleY - reach * 0.69);
+    drawBoneRay(mt1Base, mt1Head, footHeight * 0.125, footHeight * 0.135);
+
+    // 5. Phalanges (proximal & distal hallux + subtle lesser toe ray)
+    final Offset proxTip = Offset(ankleX - depth * 0.90, ankleY - reach * 0.87);
+    final Offset distTip = Offset(ankleX - depth * 0.98, ankleY - reach * 0.99);
+    drawBoneRay(
+      Offset(mt1Head.dx - depth * 0.03, mt1Head.dy - reach * 0.03),
+      proxTip,
+      footHeight * 0.095,
+      footHeight * 0.08,
+    );
+    drawBoneRay(
+      Offset(proxTip.dx - depth * 0.02, proxTip.dy - reach * 0.02),
+      distTip,
+      footHeight * 0.072,
+      footHeight * 0.055,
+    );
+
+    // Subtle sesamoid + MTP joint cartilage dot
+    NaturalBoneRenderer.drawArticularCartilage(
+      canvas,
+      mt1Head,
+      footHeight * 0.10,
+      footHeight * 0.10,
+      isDark: isDark,
+    );
+  }
+
+  /// Standalone foot contour path helper (matches the seamless L-shaped leg+foot
+  /// silhouette used in AFO/KAFO/HKAFO/Caliper diagrams).
+  static Path buildHorizontalFootContour({
+    required double ankleX,
+    required double ankleY,
+    required double shinHalfH,
+    required double footReach,
+    required double footDepth,
+  }) {
+    return Path()
+      ..moveTo(ankleX + footDepth * 0.16, ankleY - shinHalfH)
+      // Anterior ankle crease -> smooth dorsal instep -> dorsal forefoot
+      ..cubicTo(
+        ankleX - footDepth * 0.06,
+        ankleY - shinHalfH * 1.05,
+        ankleX - footDepth * 0.24,
+        ankleY - footReach * 0.48,
+        ankleX - footDepth * 0.58,
+        ankleY - footReach * 0.82,
+      )
+      // Dorsal toes -> rounded great toe tip
+      ..cubicTo(
+        ankleX - footDepth * 0.78,
+        ankleY - footReach * 1.04,
+        ankleX - footDepth * 1.04,
+        ankleY - footReach * 1.14,
+        ankleX - footDepth * 1.14,
+        ankleY - footReach * 0.98,
+      )
+      // Plantar toe pad -> forefoot MTH ball -> plantar medial arch
+      ..cubicTo(
+        ankleX - footDepth * 1.22,
+        ankleY - footReach * 0.80,
+        ankleX - footDepth * 1.06,
+        ankleY - footReach * 0.56,
+        ankleX - footDepth * 0.96,
+        ankleY - footReach * 0.28,
+      )
+      ..cubicTo(
+        ankleX - footDepth * 0.88,
+        ankleY - footReach * 0.02,
+        ankleX - footDepth * 1.02,
+        ankleY + shinHalfH * 0.74,
+        ankleX - footDepth * 0.86,
+        ankleY + shinHalfH * 1.28,
+      )
+      // Rounded posterior heel pad -> Achilles tendon concavity -> calf
+      ..cubicTo(
+        ankleX - footDepth * 0.66,
+        ankleY + shinHalfH * 1.66,
+        ankleX - footDepth * 0.18,
+        ankleY + shinHalfH * 1.48,
+        ankleX + footDepth * 0.16,
+        ankleY + shinHalfH,
+      )
+      ..close();
   }
 
   /// Natural horizontal upper limb silhouette & osteological bones (humerus,

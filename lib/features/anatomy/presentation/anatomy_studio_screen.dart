@@ -17,6 +17,7 @@ import '../../measurements/domain/anatomical_diagram_models.dart';
 import '../domain/anatomy_models.dart';
 import 'anatomy_3d_painter.dart';
 import 'anatomy_providers.dart';
+import 'ecorche_3d_atlas_view.dart';
 
 /// Interactive 3D Anatomy Studio (Part 10).
 class AnatomyStudioScreen extends ConsumerStatefulWidget {
@@ -51,14 +52,40 @@ class _AnatomyStudioScreenState extends ConsumerState<AnatomyStudioScreen> {
   bool _seeded = false;
   bool _autoSelectedModel = false;
 
+  // Interactive 664-mesh Écorché + Ligaments 3D Atlas state
+  late bool _useAtlas3d;
+  final GlobalKey<Ecorche3dAtlasViewState> _atlasKey =
+      GlobalKey<Ecorche3dAtlasViewState>();
+  final TextEditingController _structureSearchCtrl = TextEditingController();
+  bool _showBones = true;
+  bool _showCartilage = true;
+  bool _showSuperficialMuscles = true;
+  bool _showDeepMuscles = true;
+  bool _showLigaments = true;
+  double _muscleOpacity = 1.0;
+  AtlasStructureInfo? _selectedAtlasStructure;
+  List<AtlasCatalogEntry> _atlasCatalog = const <AtlasCatalogEntry>[];
+  String _structureQuery = '';
+  int _visibleStructureCount = 0;
+  int _totalStructureCount = 0;
+  int _hiddenStructureCount = 0;
+  String? _isolatedStructureName;
+
   @override
   void initState() {
     super.initState();
+    _useAtlas3d = isNativeAtlasWebViewSupported;
     _modelId =
         widget.initialModelId != null
             ? AnatomyModelId.fromValue(widget.initialModelId!)
             : AnatomyModelId.lowerLimb;
     unawaited(_ensureSeeded());
+  }
+
+  @override
+  void dispose() {
+    _structureSearchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _ensureSeeded() async {
@@ -72,7 +99,11 @@ class _AnatomyStudioScreenState extends ConsumerState<AnatomyStudioScreen> {
   }
 
   void _applyPreset(AnatomyCameraPreset preset) {
-    setState(() => _camera = AnatomyCameraState.fromPreset(preset));
+    if (_useAtlas3d && isNativeAtlasWebViewSupported) {
+      _atlasKey.currentState?.setCameraPreset(preset);
+    } else {
+      setState(() => _camera = AnatomyCameraState.fromPreset(preset));
+    }
   }
 
   Future<void> _handleCanvasTap(
@@ -398,46 +429,98 @@ class _AnatomyStudioScreenState extends ConsumerState<AnatomyStudioScreen> {
                 ),
               ),
               Expanded(
-                child: LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints constraints) {
-                    final Size size = Size(
-                      constraints.maxWidth,
-                      constraints.maxHeight,
-                    );
-                    return GestureDetector(
-                      onTapUp:
-                          (TapUpDetails d) => unawaited(
-                            _handleCanvasTap(d, size, landmarks, caseItem),
-                          ),
-                      onPanUpdate: (DragUpdateDetails d) {
-                        setState(() {
-                          _camera = _camera.copyWith(
-                            yaw: _camera.yaw + (d.delta.dx * 0.012),
-                            pitch: _camera.pitch + (d.delta.dy * 0.01),
-                          );
-                        });
-                      },
-                      child: RepaintBoundary(
-                        child: CustomPaint(
-                          key: const ValueKey<String>('anatomy_3d_canvas'),
-                          size: size,
-                          painter: Anatomy3dPainter(
-                            modelId: _modelId,
-                            camera: _camera,
-                            landmarks: renderedLandmarks,
-                            paths: renderedPaths,
-                            showLandmarks: _showLandmarks,
-                            sideFilter: _sideFilter,
-                            isDark: isDark,
-                            displayMode: _displayMode,
-                            circumferencePlaneY: _showPlane ? _planeY : null,
-                            levelFilter: _levelFilter,
-                          ),
+                child:
+                    _useAtlas3d && isNativeAtlasWebViewSupported
+                        ? Ecorche3dAtlasView(
+                          key: _atlasKey,
+                          isDark: isDark,
+                          regionId: _modelId,
+                          showBones: _showBones,
+                          showCartilage: _showCartilage,
+                          showSuperficialMuscles: _showSuperficialMuscles,
+                          showDeepMuscles: _showDeepMuscles,
+                          showLigaments: _showLigaments,
+                          sideFilter: _sideFilter,
+                          muscleOpacity: _muscleOpacity,
+                          showPlane: _showPlane,
+                          planeY: _planeY,
+                          onReady: (List<AtlasCatalogEntry> catalog) {
+                            if (mounted) {
+                              setState(() => _atlasCatalog = catalog);
+                            }
+                          },
+                          onStructureSelected: (AtlasStructureInfo? info) {
+                            if (mounted) {
+                              setState(() => _selectedAtlasStructure = info);
+                            }
+                          },
+                          onCountsChanged: ({
+                            required int visible,
+                            required int total,
+                            required int hiddenCount,
+                            required String? isolated,
+                          }) {
+                            if (mounted) {
+                              setState(() {
+                                _visibleStructureCount = visible;
+                                _totalStructureCount = total;
+                                _hiddenStructureCount = hiddenCount;
+                                _isolatedStructureName = isolated;
+                              });
+                            }
+                          },
+                        )
+                        : LayoutBuilder(
+                          builder: (
+                            BuildContext context,
+                            BoxConstraints constraints,
+                          ) {
+                            final Size size = Size(
+                              constraints.maxWidth,
+                              constraints.maxHeight,
+                            );
+                            return GestureDetector(
+                              onTapUp:
+                                  (TapUpDetails d) => unawaited(
+                                    _handleCanvasTap(
+                                      d,
+                                      size,
+                                      landmarks,
+                                      caseItem,
+                                    ),
+                                  ),
+                              onPanUpdate: (DragUpdateDetails d) {
+                                setState(() {
+                                  _camera = _camera.copyWith(
+                                    yaw: _camera.yaw + (d.delta.dx * 0.012),
+                                    pitch: _camera.pitch + (d.delta.dy * 0.01),
+                                  );
+                                });
+                              },
+                              child: RepaintBoundary(
+                                child: CustomPaint(
+                                  key: const ValueKey<String>(
+                                    'anatomy_3d_canvas',
+                                  ),
+                                  size: size,
+                                  painter: Anatomy3dPainter(
+                                    modelId: _modelId,
+                                    camera: _camera,
+                                    landmarks: renderedLandmarks,
+                                    paths: renderedPaths,
+                                    showLandmarks: _showLandmarks,
+                                    sideFilter: _sideFilter,
+                                    isDark: isDark,
+                                    displayMode: _displayMode,
+                                    circumferencePlaneY:
+                                        _showPlane ? _planeY : null,
+                                    levelFilter: _levelFilter,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      ),
-                    );
-                  },
-                ),
               ),
               // Camera presets & controls footer
               Container(
@@ -456,36 +539,47 @@ class _AnatomyStudioScreenState extends ConsumerState<AnatomyStudioScreen> {
                         onPressed: () => _applyPreset(preset),
                       ),
                     ),
-                    ...AnatomyDisplayMode.values.map(
-                      (AnatomyDisplayMode mode) => ChoiceChip(
-                        label: Text(mode.label),
-                        selected: _displayMode == mode,
-                        onSelected: (bool sel) {
-                          if (sel) setState(() => _displayMode = mode);
-                        },
+                    if (!_useAtlas3d || !isNativeAtlasWebViewSupported)
+                      ...AnatomyDisplayMode.values.map(
+                        (AnatomyDisplayMode mode) => ChoiceChip(
+                          label: Text(mode.label),
+                          selected: _displayMode == mode,
+                          onSelected: (bool sel) {
+                            if (sel) setState(() => _displayMode = mode);
+                          },
+                        ),
                       ),
-                    ),
                     IconButton(
                       tooltip: 'Zoom in',
                       icon: const Icon(Icons.zoom_in_rounded, size: 20),
-                      onPressed:
-                          () => setState(
+                      onPressed: () {
+                        if (_useAtlas3d && isNativeAtlasWebViewSupported) {
+                          _atlasKey.currentState?.zoomIn();
+                        } else {
+                          setState(
                             () =>
                                 _camera = _camera.copyWith(
                                   zoom: _camera.zoom + 0.2,
                                 ),
-                          ),
+                          );
+                        }
+                      },
                     ),
                     IconButton(
                       tooltip: 'Zoom out',
                       icon: const Icon(Icons.zoom_out_rounded, size: 20),
-                      onPressed:
-                          () => setState(
+                      onPressed: () {
+                        if (_useAtlas3d && isNativeAtlasWebViewSupported) {
+                          _atlasKey.currentState?.zoomOut();
+                        } else {
+                          setState(
                             () =>
                                 _camera = _camera.copyWith(
                                   zoom: _camera.zoom - 0.2,
                                 ),
-                          ),
+                          );
+                        }
+                      },
                     ),
                   ],
                 ),
@@ -493,6 +587,18 @@ class _AnatomyStudioScreenState extends ConsumerState<AnatomyStudioScreen> {
             ],
           ),
         );
+
+        final List<AtlasCatalogEntry> filteredAtlasCatalog =
+            _structureQuery.trim().isEmpty
+                ? const <AtlasCatalogEntry>[]
+                : _atlasCatalog
+                    .where(
+                      (AtlasCatalogEntry e) => e.name.toLowerCase().contains(
+                        _structureQuery.trim().toLowerCase(),
+                      ),
+                    )
+                    .take(12)
+                    .toList();
 
         final Widget controlsPanel = SingleChildScrollView(
           child: Column(
@@ -502,13 +608,272 @@ class _AnatomyStudioScreenState extends ConsumerState<AnatomyStudioScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('Anatomical model', style: theme.textTheme.titleSmall),
+                    if (isNativeAtlasWebViewSupported) ...<Widget>[
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<bool>(
+                          segments: const <ButtonSegment<bool>>[
+                            ButtonSegment<bool>(
+                              value: true,
+                              icon: Icon(Icons.view_in_ar_rounded, size: 16),
+                              label: Text('3D Atlas (664)'),
+                            ),
+                            ButtonSegment<bool>(
+                              value: false,
+                              icon: Icon(Icons.my_location_rounded, size: 16),
+                              label: Text('Vector & Pins'),
+                            ),
+                          ],
+                          selected: <bool>{_useAtlas3d},
+                          onSelectionChanged:
+                              (Set<bool> s) =>
+                                  setState(() => _useAtlas3d = s.first),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (_useAtlas3d &&
+                        isNativeAtlasWebViewSupported) ...<Widget>[
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              'Anatomical layers (tap to show / hide)',
+                              style: theme.textTheme.titleSmall,
+                            ),
+                          ),
+                          if (_totalStructureCount > 0)
+                            Text(
+                              '$_visibleStructureCount/$_totalStructureCount',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontFeatures: AppTypography.tabularFigures,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: <Widget>[
+                          FilterChip(
+                            label: const Text('Bones'),
+                            selected: _showBones,
+                            onSelected:
+                                (bool v) => setState(() => _showBones = v),
+                          ),
+                          FilterChip(
+                            label: const Text('Superficial muscles'),
+                            selected: _showSuperficialMuscles,
+                            onSelected:
+                                (bool v) =>
+                                    setState(() => _showSuperficialMuscles = v),
+                          ),
+                          FilterChip(
+                            label: const Text('Deep muscles'),
+                            selected: _showDeepMuscles,
+                            onSelected:
+                                (bool v) =>
+                                    setState(() => _showDeepMuscles = v),
+                          ),
+                          FilterChip(
+                            label: const Text('Cartilage'),
+                            selected: _showCartilage,
+                            onSelected:
+                                (bool v) => setState(() => _showCartilage = v),
+                          ),
+                          FilterChip(
+                            label: const Text('Ligaments & tendons'),
+                            selected: _showLigaments,
+                            onSelected:
+                                (bool v) => setState(() => _showLigaments = v),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: <Widget>[
+                          Text(
+                            'Muscle X-Ray',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          Expanded(
+                            child: Slider(
+                              min: 0.15,
+                              max: 1.0,
+                              value: _muscleOpacity,
+                              onChanged:
+                                  (double v) =>
+                                      setState(() => _muscleOpacity = v),
+                            ),
+                          ),
+                          Text(
+                            '${(_muscleOpacity * 100).round()}%',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontFeatures: AppTypography.tabularFigures,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_hiddenStructureCount > 0 ||
+                          _isolatedStructureName != null)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () {
+                              setState(() {
+                                _showBones = true;
+                                _showCartilage = true;
+                                _showSuperficialMuscles = true;
+                                _showDeepMuscles = true;
+                                _showLigaments = true;
+                              });
+                              _atlasKey.currentState?.showAll();
+                            },
+                            icon: const Icon(
+                              Icons.visibility_rounded,
+                              size: 16,
+                            ),
+                            label: Text(
+                              _isolatedStructureName != null
+                                  ? 'Exit isolate (show all)'
+                                  : 'Show all ($_hiddenStructureCount hidden)',
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _structureSearchCtrl,
+                        onChanged:
+                            (String v) => setState(() => _structureQuery = v),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText:
+                              'Search bone, muscle, ligament (e.g. Tibia, ACL, Achilles)',
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            size: 18,
+                          ),
+                          suffixIcon:
+                              _structureQuery.isEmpty
+                                  ? null
+                                  : IconButton(
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 16,
+                                    ),
+                                    onPressed: () {
+                                      _structureSearchCtrl.clear();
+                                      setState(() => _structureQuery = '');
+                                    },
+                                  ),
+                        ),
+                      ),
+                      if (filteredAtlasCatalog.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children:
+                              filteredAtlasCatalog
+                                  .map(
+                                    (AtlasCatalogEntry entry) => ActionChip(
+                                      label: Text(entry.name),
+                                      onPressed: () {
+                                        _atlasKey.currentState
+                                            ?.selectStructureByName(entry.name);
+                                        _structureSearchCtrl.clear();
+                                        setState(() => _structureQuery = '');
+                                      },
+                                    ),
+                                  )
+                                  .toList(),
+                        ),
+                      ],
+                      const Divider(height: 20),
+                    ],
+                    if (_selectedAtlasStructure != null &&
+                        _useAtlas3d &&
+                        isNativeAtlasWebViewSupported) ...<Widget>[
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primaryContainer.withValues(
+                            alpha: 0.45,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: theme.colorScheme.primary.withValues(
+                              alpha: 0.4,
+                            ),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              _selectedAtlasStructure!.name,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '${_selectedAtlasStructure!.tissue} • ${_selectedAtlasStructure!.side}'
+                              '${_selectedAtlasStructure!.fma.isNotEmpty ? ' • ${_selectedAtlasStructure!.fma}' : ''}',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: <Widget>[
+                                FilledButton.tonalIcon(
+                                  onPressed: () {
+                                    _atlasKey.currentState?.hideSelected();
+                                    setState(
+                                      () => _selectedAtlasStructure = null,
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.visibility_off_outlined,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Hide'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed:
+                                      () =>
+                                          _atlasKey.currentState
+                                              ?.isolateSelected(),
+                                  icon: const Icon(
+                                    Icons.center_focus_strong_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    _isolatedStructureName ==
+                                            _selectedAtlasStructure!.name
+                                        ? 'Show all'
+                                        : 'Isolate',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    Text(
+                      'Anatomical region',
+                      style: theme.textTheme.titleSmall,
+                    ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<AnatomyModelId>(
                       isExpanded: true,
                       initialValue: _modelId,
                       decoration: const InputDecoration(
-                        labelText: 'Select 3D region (8 CC0 models)',
+                        labelText: 'Focus 3D region',
                       ),
                       items:
                           AnatomyModelId.values
@@ -532,7 +897,9 @@ class _AnatomyStudioScreenState extends ConsumerState<AnatomyStudioScreen> {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Engine: ${engine.engineLabel}',
+                      _useAtlas3d && isNativeAtlasWebViewSupported
+                          ? 'Engine: Écorché 3D WebGL Atlas (634 meshes + 30 ligaments, offline)'
+                          : 'Engine: ${engine.engineLabel}',
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 10),

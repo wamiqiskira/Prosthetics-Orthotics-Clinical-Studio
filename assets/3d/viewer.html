@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>P&O Clinical Studio — 3D Anatomy Atlas</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0d151c;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: none;
+    }
+    #viewport { width: 100%; height: 100%; display: block; }
+    #loader {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 10px;
+      background: rgba(13, 21, 28, 0.92); color: #e2e8f0;
+      font-size: 13px; z-index: 20; transition: opacity 0.25s ease;
+    }
+    #loader.hidden { opacity: 0; pointer-events: none; }
+    .spinner {
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 3px solid rgba(45, 212, 191, 0.22);
+      border-top-color: #2dd4bf;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #hud {
+      position: fixed; left: 10px; bottom: 8px; right: 10px;
+      pointer-events: none; display: flex; justify-content: space-between;
+      align-items: flex-end; font-size: 10px; color: rgba(203, 213, 225, 0.72);
+    }
+    #hud.light { color: rgba(51, 65, 85, 0.76); }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="viewport"></canvas>
+  <div id="loader">
+    <div class="spinner"></div>
+    <div id="loaderText">Loading 634 anatomical meshes (offline)...</div>
+  </div>
+  <div id="hud">
+    <span id="hudCounts">Atlas loading...</span>
+    <span>Écorché / BodyParts3D / Z-Anatomy (CC BY-SA 4.0)</span>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from './OrbitControls.js';
+    import { GLTFLoader } from './GLTFLoader.js';
+    import { RoomEnvironment } from './RoomEnvironment.js';
+    import { MeshoptDecoder } from './meshopt_decoder.module.js';
+
+    const canvas = document.getElementById('viewport');
+    const loaderEl = document.getElementById('loader');
+    const loaderText = document.getElementById('loaderText');
+    const hudEl = document.getElementById('hud');
+    const hudCounts = document.getElementById('hudCounts');
+
+    function postToFlutter(payload) {
+      try {
+        if (window.AnatomyBridge && typeof window.AnatomyBridge.postMessage === 'function') {
+          window.AnatomyBridge.postMessage(JSON.stringify(payload));
+        }
+      } catch (_) {}
+    }
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0d151c);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    const keyLight = new THREE.DirectionalLight(0xfff9f0, 1.35);
+    keyLight.position.set(2.5, 3.8, 3.2);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x88d4cc, 0.55);
+    rimLight.position.set(-2.6, 2.2, -2.5);
+    scene.add(rimLight);
+
+    const hemiLight = new THREE.HemisphereLight(0xf1f5f9, 0x334155, 0.55);
+    scene.add(hemiLight);
+
+    const camera = new THREE.PerspectiveCamera(
+      38,
+      window.innerWidth / Math.max(1, window.innerHeight),
+      0.02,
+      20
+    );
+    camera.position.set(0, 0.95, 2.75);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 0.16;
+    controls.maxDistance = 5.5;
+    controls.target.set(0, 0.92, 0);
+    controls.update();
+
+    // State
+    const layerState = {
+      bones: true,
+      cartilage: true,
+      superficial: true,
+      deep: true,
+      ligaments: true,
+    };
+    let sideFilter = 'all'; // all | right | left
+    let muscleOpacity = 1.0;
+    let isDarkTheme = true;
+
+    const allMeshes = [];
+    const meshByName = new Map();
+    const hiddenNames = new Set();
+    let isolatedName = null;
+    let selectedMesh = null;
+
+    // Circumferential plane ring
+    const planeGroup = new THREE.Group();
+    planeGroup.visible = false;
+    const planeDisc = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.27, 64),
+      new THREE.MeshBasicMaterial({
+        color: 0xf59e0b,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.58,
+      })
+    );
+    planeDisc.rotation.x = Math.PI / 2;
+    planeGroup.add(planeDisc);
+    scene.add(planeGroup);
+
+    // Clinical landmark pins group
+    const landmarkGroup = new THREE.Group();
+    scene.add(landmarkGroup);
+
+    // Root container & bounds
+    const atlasRoot = new THREE.Group();
+    scene.add(atlasRoot);
+    let figureBox = new THREE.Box3(
+      new THREE.Vector3(-0.35, 0, -0.18),
+      new THREE.Vector3(0.35, 1.72, 0.18)
+    );
+
+    // Camera animation interpolation
+    let camAnim = null;
+    function animateCameraTo(targetPos, targetLook, durationMs = 420) {
+      camAnim = {
+        startPos: camera.position.clone(),
+        endPos: targetPos.clone(),
+        startLook: controls.target.clone(),
+        endLook: targetLook.clone(),
+        startTime: performance.now(),
+        duration: durationMs,
+      };
+    }
+
+    // Build material helper per tissue
+    function enhanceMaterial(mesh, meta) {
+      const mat = mesh.material ? mesh.material.clone() : new THREE.MeshStandardMaterial();
+      if (meta.layer === 'skeleton') {
+        if (meta.tissue === 'cartilage') {
+          mat.color.setHex(0xcbe0e6);
+          mat.roughness = 0.36;
+          mat.metalness = 0.04;
+        } else if (meta.tissue === 'eye') {
+          mat.color.setHex(0xe2e8f0);
+          mat.roughness = 0.18;
+        } else if (meta.tissue === 'tooth') {
+          mat.color.setHex(0xfbf8f1);
+          mat.roughness = 0.22;
+        } else {
+          // Natural osteological ivory bone
+          mat.color.setHex(0xeadfce);
+          mat.roughness = 0.48;
+          mat.metalness = 0.02;
+        }
+      } else if (meta.layer === 'deep muscles') {
+        mat.color.setHex(0x9f3b3b);
+        mat.roughness = 0.54;
+        mat.metalness = 0.04;
+      } else if (meta.layer === 'superficial muscles') {
+        mat.color.setHex(0xb84642);
+        mat.roughness = 0.48;
+        mat.metalness = 0.05;
+      }
+      mat.side = THREE.DoubleSide;
+      mesh.material = mat;
+      mesh.userData.baseColor = mat.color.clone();
+      mesh.userData.baseEmissive = mat.emissive ? mat.emissive.clone() : new THREE.Color(0x000000);
+    }
+
+    function layerBucketFor(meta) {
+      if (meta.layer === 'ligaments') return 'ligaments';
+      if (meta.layer === 'superficial muscles') return 'superficial';
+      if (meta.layer === 'deep muscles') return 'deep';
+      if (meta.tissue === 'cartilage') return 'cartilage';
+      return 'bones';
+    }
+
+    function updateVisibilityAndOpacity() {
+      let visibleCount = 0;
+      for (const m of allMeshes) {
+        const meta = m.userData.meta;
+        const bucket = m.userData.bucket;
+        let vis = !!layerState[bucket];
+        if (vis && sideFilter !== 'all' && meta.side !== 'midline' && meta.side !== sideFilter) {
+          vis = false;
+        }
+        if (vis && hiddenNames.has(meta.name)) {
+          vis = false;
+        }
+        if (isolatedName !== null) {
+          vis = meta.name === isolatedName;
+        }
+        m.visible = vis;
+        if (vis) visibleCount++;
+
+        const isMuscle = bucket === 'superficial' || bucket === 'deep';
+        if (isMuscle && m.material) {
+          const isSelected = m === selectedMesh;
+          const op = isSelected ? 1.0 : muscleOpacity;
+          m.material.transparent = op < 0.99;
+          m.material.opacity = op;
+          m.material.depthWrite = op >= 0.85;
+          m.material.needsUpdate = true;
+        }
+      }
+      hudCounts.textContent = `${visibleCount} / ${allMeshes.length} structures visible`;
+      postToFlutter({
+        type: 'counts',
+        visible: visibleCount,
+        total: allMeshes.length,
+        hiddenCount: hiddenNames.size,
+        isolated: isolatedName,
+      });
+    }
+
+    function setSelectedMesh(mesh) {
+      if (selectedMesh && selectedMesh.material) {
+        selectedMesh.material.color.copy(selectedMesh.userData.baseColor);
+        if (selectedMesh.material.emissive) {
+          selectedMesh.material.emissive.copy(selectedMesh.userData.baseEmissive);
+        }
+      }
+      selectedMesh = mesh;
+      if (selectedMesh && selectedMesh.material) {
+        selectedMesh.material.color.setHex(0x2dd4bf);
+        if (selectedMesh.material.emissive) {
+          selectedMesh.material.emissive.setHex(0x0d9488);
+          selectedMesh.material.emissiveIntensity = 0.45;
+        }
+        const meta = selectedMesh.userData.meta;
+        postToFlutter({
+          type: 'selected',
+          name: meta.name,
+          layer: meta.layer,
+          tissue: meta.tissue || meta.layer,
+          side: meta.side,
+          fma: meta.fma || '',
+          source: meta.source || '',
+        });
+      } else {
+        postToFlutter({ type: 'selected', name: null });
+      }
+      updateVisibilityAndOpacity();
+    }
+
+    // Build P&O clinical Ligaments & Tendons layer anchored to real skeleton bone bounds
+    function buildLigamentsAndTendonsLayer() {
+      atlasRoot.updateMatrixWorld(true);
+      const ligGroup = new THREE.Group();
+      ligGroup.name = 'Clinical Ligaments & Tendons';
+
+      function findBoneBox(predicate) {
+        const box = new THREE.Box3();
+        let found = false;
+        for (const m of allMeshes) {
+          const meta = m.userData.meta;
+          if (!meta || meta.layer !== 'skeleton') continue;
+          if (predicate(meta.name.toLowerCase(), meta.side)) {
+            box.expandByObject(m);
+            found = true;
+          }
+        }
+        return found && !box.isEmpty() ? box : null;
+      }
+
+      function addLigamentTube(name, side, points, radius = 0.0065) {
+        if (!points || points.length < 2) return;
+        const curve = new THREE.CatmullRomCurve3(points);
+        const geo = new THREE.TubeGeometry(curve, 16, radius, 10, false);
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0xd9e8e3,
+          roughness: 0.34,
+          metalness: 0.06,
+          emissive: new THREE.Color(0x134e4a),
+          emissiveIntensity: 0.08,
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.name = name;
+        const meta = {
+          name,
+          layer: 'ligaments',
+          tissue: 'ligament / tendon',
+          side,
+          fma: '',
+          source: 'P&O Clinical Atlas',
+        };
+        mesh.userData.meta = meta;
+        mesh.userData.bucket = 'ligaments';
+        mesh.userData.baseColor = mat.color.clone();
+        mesh.userData.baseEmissive = mat.emissive.clone();
+        ligGroup.add(mesh);
+        allMeshes.push(mesh);
+        meshByName.set(name.toLowerCase(), mesh);
+      }
+
+      for (const side of ['right', 'left']) {
+        const sx = side === 'right' ? -1 : 1; // anatomical right is -X in standard anterior view
+        const femur = findBoneBox((n, s) => s === side && n.includes('femur'));
+        const tibia = findBoneBox((n, s) => s === side && n.includes('tibia'));
+        const fibula = findBoneBox((n, s) => s === side && n.includes('fibula'));
+        const patella = findBoneBox((n, s) => s === side && n.includes('patella'));
+        const calcaneus = findBoneBox((n, s) => s === side && n.includes('calcaneus'));
+        const talus = findBoneBox((n, s) => s === side && n.includes('talus'));
+        const hip = findBoneBox((n, s) => s === side && (n.includes('hip bone') || n.includes('ilium') || n.includes('coxal')));
+        const humerus = findBoneBox((n, s) => s === side && n.includes('humerus'));
+        const ulna = findBoneBox((n, s) => s === side && n.includes('ulna'));
+        const radius = findBoneBox((n, s) => s === side && n.includes('radius'));
+        const scapula = findBoneBox((n, s) => s === side && n.includes('scapula'));
+        const footMet = findBoneBox((n, s) => s === side && n.includes('metatarsal'));
+
+        const S = side[0].toUpperCase() + side.slice(1);
+
+        if (patella && tibia) {
+          const pCenter = patella.getCenter(new THREE.Vector3());
+          const tCenter = tibia.getCenter(new THREE.Vector3());
+          addLigamentTube(`${S} patellar ligament (tendon)`, side, [
+            new THREE.Vector3(pCenter.x, patella.min.y + 0.005, patella.max.z),
+            new THREE.Vector3((pCenter.x + tCenter.x) * 0.5, (patella.min.y + tibia.max.y) * 0.5 - 0.012, patella.max.z - 0.004),
+            new THREE.Vector3(tCenter.x, tibia.max.y - 0.055, tibia.max.z + 0.004),
+          ], 0.0085);
+        }
+
+        if (femur && tibia) {
+          const fC = femur.getCenter(new THREE.Vector3());
+          const tC = tibia.getCenter(new THREE.Vector3());
+          const kneeY = (femur.min.y + tibia.max.y) * 0.5;
+          const kneeZ = (femur.min.z + femur.max.z) * 0.5;
+          // ACL
+          addLigamentTube(`${S} anterior cruciate ligament (ACL)`, side, [
+            new THREE.Vector3(fC.x + sx * 0.012, femur.min.y + 0.022, kneeZ - 0.012),
+            new THREE.Vector3(tC.x - sx * 0.005, tibia.max.y - 0.006, kneeZ + 0.014),
+          ], 0.0055);
+          // PCL
+          addLigamentTube(`${S} posterior cruciate ligament (PCL)`, side, [
+            new THREE.Vector3(fC.x - sx * 0.010, femur.min.y + 0.022, kneeZ + 0.008),
+            new THREE.Vector3(tC.x + sx * 0.004, tibia.max.y - 0.012, kneeZ - 0.016),
+          ], 0.0055);
+          // MCL
+          const medX = side === 'right' ? femur.max.x : femur.min.x;
+          addLigamentTube(`${S} medial collateral ligament (MCL)`, side, [
+            new THREE.Vector3(medX, femur.min.y + 0.032, kneeZ),
+            new THREE.Vector3(medX - sx * 0.004, kneeY, kneeZ),
+            new THREE.Vector3(medX - sx * 0.006, tibia.max.y - 0.048, kneeZ),
+          ], 0.0065);
+        }
+
+        if (femur && fibula) {
+          const latX = side === 'right' ? femur.min.x : femur.max.x;
+          const fibC = fibula.getCenter(new THREE.Vector3());
+          addLigamentTube(`${S} lateral collateral ligament (LCL)`, side, [
+            new THREE.Vector3(latX, femur.min.y + 0.030, fibC.z),
+            new THREE.Vector3(fibC.x, fibula.max.y, fibC.z),
+          ], 0.0055);
+        }
+
+        if (tibia && calcaneus) {
+          const tC = tibia.getCenter(new THREE.Vector3());
+          const cC = calcaneus.getCenter(new THREE.Vector3());
+          // Achilles tendon
+          addLigamentTube(`${S} Achilles (calcaneal) tendon`, side, [
+            new THREE.Vector3(tC.x, tibia.min.y + (tibia.max.y - tibia.min.y) * 0.48, tibia.min.z - 0.022),
+            new THREE.Vector3(cC.x, tibia.min.y + 0.075, calcaneus.min.z - 0.004),
+            new THREE.Vector3(cC.x, cC.y, calcaneus.min.z + 0.006),
+          ], 0.0082);
+        }
+
+        if (fibula && talus) {
+          const fC = fibula.getCenter(new THREE.Vector3());
+          const taC = talus.getCenter(new THREE.Vector3());
+          addLigamentTube(`${S} anterior talofibular ligament (ATFL)`, side, [
+            new THREE.Vector3(fC.x, fibula.min.y + 0.008, fC.z + 0.005),
+            new THREE.Vector3(taC.x + sx * 0.015, taC.y, talus.max.z - 0.006),
+          ], 0.0048);
+        }
+
+        if (tibia && talus && calcaneus) {
+          const medX = side === 'right' ? tibia.max.x : tibia.min.x;
+          const taC = talus.getCenter(new THREE.Vector3());
+          addLigamentTube(`${S} deltoid ankle ligament`, side, [
+            new THREE.Vector3(medX, tibia.min.y + 0.014, taC.z),
+            new THREE.Vector3(medX - sx * 0.006, calcaneus.max.y - 0.008, taC.z + 0.008),
+          ], 0.0062);
+        }
+
+        if (calcaneus && footMet) {
+          const cC = calcaneus.getCenter(new THREE.Vector3());
+          const mC = footMet.getCenter(new THREE.Vector3());
+          addLigamentTube(`${S} plantar fascia (aponeurosis)`, side, [
+            new THREE.Vector3(cC.x, calcaneus.min.y + 0.006, calcaneus.min.z + 0.016),
+            new THREE.Vector3((cC.x + mC.x) * 0.5, calcaneus.min.y + 0.012, (cC.z + footMet.max.z) * 0.5),
+            new THREE.Vector3(mC.x, footMet.min.y + 0.006, footMet.max.z - 0.01),
+          ], 0.0065);
+        }
+
+        if (hip && femur) {
+          const hC = hip.getCenter(new THREE.Vector3());
+          const fC = femur.getCenter(new THREE.Vector3());
+          addLigamentTube(`${S} iliofemoral (Y) hip ligament`, side, [
+            new THREE.Vector3(hC.x + sx * 0.025, hip.min.y + (hip.max.y - hip.min.y) * 0.42, hip.max.z - 0.012),
+            new THREE.Vector3(fC.x + sx * 0.018, femur.max.y - 0.045, femur.max.z + 0.004),
+          ], 0.0085);
+        }
+
+        if (scapula && humerus) {
+          const hC = humerus.getCenter(new THREE.Vector3());
+          const sC = scapula.getCenter(new THREE.Vector3());
+          addLigamentTube(`${S} glenohumeral shoulder capsule ligament`, side, [
+            new THREE.Vector3(sC.x + sx * 0.03, scapula.max.y - 0.03, scapula.max.z + 0.01),
+            new THREE.Vector3(hC.x, humerus.max.y - 0.018, hC.z + 0.014),
+          ], 0.0075);
+        }
+
+        if (humerus && ulna) {
+          const uC = ulna.getCenter(new THREE.Vector3());
+          const medX = side === 'right' ? humerus.max.x : humerus.min.x;
+          addLigamentTube(`${S} ulnar collateral ligament (UCL) of elbow`, side, [
+            new THREE.Vector3(medX, humerus.min.y + 0.018, uC.z),
+            new THREE.Vector3(uC.x - sx * 0.006, ulna.max.y - 0.018, uC.z),
+          ], 0.0048);
+        }
+
+        if (humerus && radius) {
+          const rC = radius.getCenter(new THREE.Vector3());
+          const latX = side === 'right' ? humerus.min.x : humerus.max.x;
+          addLigamentTube(`${S} radial collateral ligament (RCL) of elbow`, side, [
+            new THREE.Vector3(latX, humerus.min.y + 0.018, rC.z),
+            new THREE.Vector3(rC.x + sx * 0.004, radius.max.y - 0.014, rC.z),
+          ], 0.0048);
+        }
+      }
+
+      // Midline spinal ligaments (ALL & Supraspinous)
+      const spineVerts = findBoneBox((n) => n.includes('vertebra') || n.includes('sacrum'));
+      if (spineVerts) {
+        const c = spineVerts.getCenter(new THREE.Vector3());
+        const y0 = spineVerts.min.y + 0.05;
+        const y1 = spineVerts.max.y - 0.03;
+        addLigamentTube('Anterior longitudinal spinal ligament (ALL)', 'midline', [
+          new THREE.Vector3(c.x, y1, spineVerts.max.z - 0.012),
+          new THREE.Vector3(c.x, y0 + (y1 - y0) * 0.65, spineVerts.max.z - 0.026),
+          new THREE.Vector3(c.x, y0 + (y1 - y0) * 0.30, spineVerts.max.z - 0.006),
+          new THREE.Vector3(c.x, y0, spineVerts.max.z - 0.020),
+        ], 0.0075);
+        addLigamentTube('Supraspinous spinal ligament', 'midline', [
+          new THREE.Vector3(c.x, y1 - 0.04, spineVerts.min.z + 0.008),
+          new THREE.Vector3(c.x, y0 + (y1 - y0) * 0.62, spineVerts.min.z - 0.006),
+          new THREE.Vector3(c.x, y0 + (y1 - y0) * 0.28, spineVerts.min.z + 0.012),
+          new THREE.Vector3(c.x, y0, spineVerts.min.z + 0.004),
+        ], 0.0058);
+      }
+
+      atlasRoot.add(ligGroup);
+    }
+
+    // Region camera targets relative to figureBox (height ~ 1.72m)
+    function regionBoundsFor(regionId) {
+      const sz = figureBox.getSize(new THREE.Vector3());
+      const c = figureBox.getCenter(new THREE.Vector3());
+      const yMin = figureBox.min.y;
+      switch (regionId) {
+        case 'lower_limb':
+          return { target: new THREE.Vector3(c.x, yMin + sz.y * 0.28, c.z), dist: sz.y * 0.78 };
+        case 'foot':
+          return { target: new THREE.Vector3(c.x - 0.08, yMin + sz.y * 0.06, c.z + 0.04), dist: sz.y * 0.34 };
+        case 'upper_limb':
+          return { target: new THREE.Vector3(c.x - sz.x * 0.26, yMin + sz.y * 0.66, c.z), dist: sz.y * 0.56 };
+        case 'hand':
+          return { target: new THREE.Vector3(c.x - sz.x * 0.38, yMin + sz.y * 0.47, c.z), dist: sz.y * 0.28 };
+        case 'spine':
+          return { target: new THREE.Vector3(c.x, yMin + sz.y * 0.68, c.z), dist: sz.y * 0.62 };
+        case 'pelvis':
+          return { target: new THREE.Vector3(c.x, yMin + sz.y * 0.52, c.z), dist: sz.y * 0.44 };
+        case 'paediatric':
+          return { target: new THREE.Vector3(c.x, yMin + sz.y * 0.50, c.z), dist: sz.y * 1.48 };
+        default:
+          return { target: new THREE.Vector3(c.x, yMin + sz.y * 0.52, c.z), dist: sz.y * 1.56 };
+      }
+    }
+
+    let currentRegion = 'full_body';
+
+    // Public Flutter -> JS API
+    window.poAtlas = {
+      setTheme(dark) {
+        isDarkTheme = !!dark;
+        const hex = isDarkTheme ? 0x0d151c : 0xf4f7fa;
+        scene.background = new THREE.Color(hex);
+        document.body.style.background = isDarkTheme ? '#0d151c' : '#f4f7fa';
+        hudEl.classList.toggle('light', !isDarkTheme);
+      },
+      setLayerVisible(bucket, visible) {
+        if (bucket in layerState) {
+          layerState[bucket] = !!visible;
+          updateVisibilityAndOpacity();
+        }
+      },
+      setSideFilter(side) {
+        sideFilter = side || 'all';
+        updateVisibilityAndOpacity();
+      },
+      setMuscleOpacity(opacity) {
+        muscleOpacity = Math.max(0.12, Math.min(1.0, Number(opacity) || 1.0));
+        updateVisibilityAndOpacity();
+      },
+      focusRegion(regionId) {
+        currentRegion = regionId || 'full_body';
+        const { target, dist } = regionBoundsFor(currentRegion);
+        animateCameraTo(new THREE.Vector3(target.x, target.y, target.z + dist), target);
+      },
+      setCameraPreset(preset) {
+        const { target, dist } = regionBoundsFor(currentRegion);
+        let pos = new THREE.Vector3(target.x, target.y, target.z + dist);
+        if (preset === 'posterior') pos = new THREE.Vector3(target.x, target.y, target.z - dist);
+        else if (preset === 'lateral') pos = new THREE.Vector3(target.x - dist, target.y, target.z);
+        else if (preset === 'medial') pos = new THREE.Vector3(target.x + dist, target.y, target.z);
+        else if (preset === 'transverse') pos = new THREE.Vector3(target.x, target.y + dist, target.z + 0.02);
+        animateCameraTo(pos, target);
+      },
+      zoomStep(factor) {
+        const dir = camera.position.clone().sub(controls.target);
+        dir.multiplyScalar(factor);
+        const len = Math.max(controls.minDistance, Math.min(controls.maxDistance, dir.length()));
+        dir.setLength(len);
+        camera.position.copy(controls.target).add(dir);
+        controls.update();
+      },
+      setPlane(visible, normalizedY) {
+        planeGroup.visible = !!visible;
+        if (visible) {
+          const sz = figureBox.getSize(new THREE.Vector3());
+          const yNorm = (Number(normalizedY) + 1.0) * 0.5; // -1..1 -> 0..1
+          planeGroup.position.set(
+            figureBox.getCenter(new THREE.Vector3()).x,
+            figureBox.min.y + sz.y * Math.max(0.02, Math.min(0.98, yNorm)),
+            figureBox.getCenter(new THREE.Vector3()).z
+          );
+        }
+      },
+      hideSelected() {
+        if (!selectedMesh) return;
+        hiddenNames.add(selectedMesh.userData.meta.name);
+        setSelectedMesh(null);
+      },
+      isolateSelected() {
+        if (!selectedMesh) return;
+        const name = selectedMesh.userData.meta.name;
+        isolatedName = isolatedName === name ? null : name;
+        updateVisibilityAndOpacity();
+      },
+      showAll() {
+        hiddenNames.clear();
+        isolatedName = null;
+        for (const k of Object.keys(layerState)) layerState[k] = true;
+        updateVisibilityAndOpacity();
+      },
+      selectByName(name) {
+        if (!name) return;
+        const m = meshByName.get(String(name).toLowerCase());
+        if (!m) return;
+        hiddenNames.delete(m.userData.meta.name);
+        layerState[m.userData.bucket] = true;
+        isolatedName = null;
+        setSelectedMesh(m);
+        const box = new THREE.Box3().setFromObject(m);
+        const center = box.getCenter(new THREE.Vector3());
+        const radius = Math.max(0.14, box.getSize(new THREE.Vector3()).length() * 1.45);
+        animateCameraTo(new THREE.Vector3(center.x, center.y, center.z + radius), center);
+      },
+      setLandmarks(items) {
+        while (landmarkGroup.children.length > 0) {
+          landmarkGroup.remove(landmarkGroup.children[0]);
+        }
+        if (!Array.isArray(items) || items.length === 0) return;
+        const sz = figureBox.getSize(new THREE.Vector3());
+        const c = figureBox.getCenter(new THREE.Vector3());
+        const pinGeo = new THREE.SphereGeometry(0.012, 12, 12);
+        for (const item of items) {
+          const mat = new THREE.MeshStandardMaterial({
+            color: item.selected ? 0xf59e0b : (item.custom ? 0x3b82f6 : 0x14b8a6),
+            emissive: item.selected ? 0xb45309 : 0x0f766e,
+            emissiveIntensity: 0.45,
+          });
+          const pin = new THREE.Mesh(pinGeo, mat);
+          // Map normalized [-1..1] landmark coords onto figure bounds
+          pin.position.set(
+            c.x + (Number(item.x) || 0) * (sz.x * 0.45),
+            figureBox.min.y + ((Number(item.y) || 0) * 0.5 + 0.5) * sz.y,
+            c.z + (Number(item.z) || 0) * (sz.z * 0.75) + 0.04
+          );
+          landmarkGroup.add(pin);
+        }
+      },
+    };
+
+    // Raycast tap-to-inspect (ignores drags)
+    const raycaster = new THREE.Raycaster();
+    let pointerDownPos = null;
+    canvas.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (!pointerDownPos) return;
+      const dx = e.clientX - pointerDownPos.x;
+      const dy = e.clientY - pointerDownPos.y;
+      pointerDownPos = null;
+      if (Math.hypot(dx, dy) > 8) return; // drag/orbit, not tap
+
+      const rect = canvas.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const visibleTargets = allMeshes.filter((m) => m.visible);
+      const hits = raycaster.intersectObjects(visibleTargets, false);
+      if (hits.length > 0) {
+        setSelectedMesh(hits[0].object);
+      } else {
+        setSelectedMesh(null);
+      }
+    });
+
+    // Resize handling
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = Math.max(1, window.innerHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    });
+
+    // Render loop
+    function animate(now) {
+      requestAnimationFrame(animate);
+      if (camAnim) {
+        const t = Math.min(1, (now - camAnim.startTime) / camAnim.duration);
+        const ease = 1 - Math.pow(1 - t, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        controls.target.lerpVectors(camAnim.startLook, camAnim.endLook, ease);
+        if (t >= 1) camAnim = null;
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+
+    // Load offline GLB + structure catalog
+    async function boot() {
+      try {
+        const metaResp = await fetch('./ecorche.structures.json');
+        const structures = await metaResp.json();
+        const metaByName = new Map();
+        for (const s of structures) {
+          metaByName.set(s.name, s);
+        }
+
+        const loader = new GLTFLoader();
+        loader.setMeshoptDecoder(MeshoptDecoder);
+        loaderText.textContent = 'Decompressing 634 anatomical meshes...';
+
+        const gltf = await loader.loadAsync('./ecorche.meshopt.glb');
+        atlasRoot.add(gltf.scene);
+
+        gltf.scene.traverse((obj) => {
+          if (!obj.isMesh) return;
+          const rawName = obj.name || (obj.parent ? obj.parent.name : 'Structure');
+          const cleanName = rawName.replace(/_/g, ' ');
+          const meta =
+            metaByName.get(rawName) ||
+            metaByName.get(cleanName) || {
+              name: cleanName,
+              layer: 'skeleton',
+              side: cleanName.toLowerCase().includes('left')
+                ? 'left'
+                : cleanName.toLowerCase().includes('right')
+                ? 'right'
+                : 'midline',
+              tissue: 'bone',
+              fma: '',
+              source: 'Écorché',
+            };
+          enhanceMaterial(obj, meta);
+          obj.userData.meta = meta;
+          obj.userData.bucket = layerBucketFor(meta);
+          allMeshes.push(obj);
+          meshByName.set(meta.name.toLowerCase(), obj);
+        });
+
+        atlasRoot.updateMatrixWorld(true);
+        figureBox = new THREE.Box3().setFromObject(atlasRoot);
+
+        // Anchor P&O clinical ligaments & tendons to the real bone geometry
+        buildLigamentsAndTendonsLayer();
+
+        updateVisibilityAndOpacity();
+        window.poAtlas.focusRegion(currentRegion);
+        loaderEl.classList.add('hidden');
+
+        // Send concise searchable catalog to Flutter
+        const catalog = allMeshes.map((m) => ({
+          name: m.userData.meta.name,
+          layer: m.userData.bucket,
+          side: m.userData.meta.side,
+        }));
+        postToFlutter({
+          type: 'ready',
+          total: allMeshes.length,
+          catalog,
+        });
+      } catch (err) {
+        loaderText.textContent = '3D Atlas error: ' + String(err);
+        postToFlutter({ type: 'error', message: String(err) });
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>

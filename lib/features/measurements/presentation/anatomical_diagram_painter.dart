@@ -47,14 +47,35 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
     required bool isLeftSide,
   }) => isLeftSide ? (1.0 - st.normalizedX) : st.normalizedX;
 
+  bool get _hasIntactOrthoticFoot =>
+      family == DiagramFamily.afoOrthotic ||
+      family == DiagramFamily.kafoOrthotic ||
+      family == DiagramFamily.hkafoOrthotic ||
+      family == DiagramFamily.caliperOrthotic;
+
+  /// Horizontal ankle-mortise X coordinate (in right-side space, proximal on right).
+  double _ankleXFor(double w) =>
+      family == DiagramFamily.afoOrthotic ? w * 0.34 : w * 0.22;
+
   @override
   void paint(Canvas canvas, Size size) {
     final double w = size.width;
     final double h = size.height;
-    final double limbTop = h * 0.14;
-    final double limbBottom = h * 0.72;
+    final bool hasFoot = _hasIntactOrthoticFoot;
+    final double limbTop = hasFoot ? h * 0.44 : h * 0.14;
+    final double limbBottom = hasFoot ? h * 0.78 : h * 0.72;
     final double limbMidY = (limbTop + limbBottom) / 2;
-    final double maxHalfH = (limbBottom - limbTop) * 0.46;
+    final double maxHalfH =
+        hasFoot ? (limbBottom - limbTop) * 0.52 : (limbBottom - limbTop) * 0.46;
+    final double ankleX = _ankleXFor(w);
+    final double footReach = hasFoot ? (limbMidY - h * 0.11) : 0.0;
+    final double footDepth =
+        hasFoot
+            ? math.min(
+              ankleX - w * 0.055,
+              math.max(maxHalfH * 1.45, footReach * 0.56),
+            )
+            : 0.0;
 
     canvas.save();
     if (isLeftSide) {
@@ -62,7 +83,17 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
       canvas.scale(-1, 1);
     }
 
-    final Path silhouette = _buildSilhouettePath(w, limbMidY, maxHalfH);
+    final Path silhouette =
+        hasFoot
+            ? _buildIntactLegAndFootSilhouette(
+              w,
+              limbMidY,
+              maxHalfH,
+              ankleX,
+              footReach,
+              footDepth,
+            )
+            : _buildSilhouettePath(w, limbMidY, maxHalfH);
     NaturalBoneRenderer.drawSculptedTissue(
       canvas,
       silhouette,
@@ -71,8 +102,24 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
       vertical: false,
     );
 
-    _paintInternalAnatomy(canvas, w, limbMidY, maxHalfH);
-    _paintWireframeMesh(canvas, w, limbMidY, maxHalfH, silhouette);
+    _paintInternalAnatomy(
+      canvas,
+      w,
+      limbMidY,
+      maxHalfH,
+      ankleX: ankleX,
+      footReach: footReach,
+      footDepth: footDepth,
+    );
+    _paintWireframeMesh(
+      canvas,
+      w,
+      limbMidY,
+      maxHalfH,
+      silhouette,
+      hasFoot: hasFoot,
+      ankleX: ankleX,
+    );
 
     canvas.restore();
 
@@ -91,16 +138,15 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
     final Paint dotPaint = Paint();
     final Paint stemPaint = Paint();
 
+    double mirrorX(double rx) => isLeftSide ? (w - rx) : rx;
+
     for (final CircumferenceStationSpec st in stations) {
       final double drawX = screenXFraction(st, isLeftSide: isLeftSide) * w;
-      final double profileT = (1.0 - ((st.normalizedX - 0.10) / 0.78)).clamp(
-        0.0,
-        1.0,
-      );
-      final double halfH = _contourHalfHeight(profileT, maxHalfH);
-      final double bottomEdgeY = limbMidY + halfH;
       final bool isActive = activeIndex == st.index;
       final bool isFilled = filledIndices.contains(st.index);
+      final String lblLower = st.offsetLabel.toLowerCase();
+      final bool isHeelInstep = hasFoot && lblLower.contains('heel');
+      final bool isForefoot = hasFoot && lblLower.contains('forefoot');
 
       final Color lineColor =
           isActive
@@ -111,21 +157,113 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
 
       ringPaint
         ..color = isActive || isFilled ? accentColor : idleRing
-        ..strokeWidth = isActive ? 2.6 : (isFilled ? 1.8 : 1.0);
-      final Rect ringRect = Rect.fromCenter(
-        center: Offset(drawX, limbMidY),
-        width: math.max(10.0, halfH * 0.25),
-        height: halfH * 2,
-      );
-      canvas.drawArc(ringRect, -math.pi / 2, math.pi, false, ringPaint);
-      canvas.drawArc(
-        ringRect,
-        math.pi / 2,
-        math.pi,
-        false,
-        ringPaint
-          ..color = ringPaint.color.withValues(alpha: isActive ? 0.55 : 0.24),
-      );
+        ..strokeWidth = isActive ? 2.6 : (isFilled ? 1.8 : 1.15);
+
+      late final double bottomEdgeY;
+      late final double labelTopY;
+
+      if (isHeelInstep) {
+        // Authentic diagonal orthotic Heel-to-Instep wrap around the hindfoot/ankle crease
+        final Offset pHeel = Offset(
+          mirrorX(ankleX - footDepth * 0.72),
+          limbMidY + maxHalfH * 0.80,
+        );
+        final Offset pInstep = Offset(
+          mirrorX(ankleX - footDepth * 0.16),
+          limbMidY - footReach * 0.36,
+        );
+        final Offset mid = Offset(
+          (pHeel.dx + pInstep.dx) / 2,
+          (pHeel.dy + pInstep.dy) / 2,
+        );
+        final double len = (pInstep - pHeel).distance;
+        final double angle = math.atan2(
+          pInstep.dy - pHeel.dy,
+          pInstep.dx - pHeel.dx,
+        );
+        canvas.save();
+        canvas.translate(mid.dx, mid.dy);
+        canvas.rotate(angle);
+        final Rect wrapRect = Rect.fromCenter(
+          center: Offset.zero,
+          width: len,
+          height: math.max(10.0, maxHalfH * 0.34),
+        );
+        canvas.drawArc(wrapRect, 0, math.pi, false, ringPaint);
+        canvas.drawArc(
+          wrapRect,
+          math.pi,
+          math.pi,
+          false,
+          ringPaint
+            ..color = ringPaint.color.withValues(alpha: isActive ? 0.55 : 0.28),
+        );
+        canvas.restore();
+        bottomEdgeY = pHeel.dy;
+        labelTopY = math.max(4.0, pInstep.dy - 18);
+      } else if (isForefoot) {
+        // Authentic oblique Forefoot / MTH circumference band across the ball of the foot
+        final Offset pBall = Offset(
+          mirrorX(ankleX - footDepth * 1.04),
+          limbMidY - footReach * 0.56,
+        );
+        final Offset pDorsum = Offset(
+          mirrorX(ankleX - footDepth * 0.48),
+          limbMidY - footReach * 0.76,
+        );
+        final Offset mid = Offset(
+          (pBall.dx + pDorsum.dx) / 2,
+          (pBall.dy + pDorsum.dy) / 2,
+        );
+        final double len = (pDorsum - pBall).distance;
+        final double angle = math.atan2(
+          pDorsum.dy - pBall.dy,
+          pDorsum.dx - pBall.dx,
+        );
+        canvas.save();
+        canvas.translate(mid.dx, mid.dy);
+        canvas.rotate(angle);
+        final Rect wrapRect = Rect.fromCenter(
+          center: Offset.zero,
+          width: len,
+          height: math.max(9.0, maxHalfH * 0.28),
+        );
+        canvas.drawArc(wrapRect, 0, math.pi, false, ringPaint);
+        canvas.drawArc(
+          wrapRect,
+          math.pi,
+          math.pi,
+          false,
+          ringPaint
+            ..color = ringPaint.color.withValues(alpha: isActive ? 0.55 : 0.28),
+        );
+        canvas.restore();
+        bottomEdgeY = pBall.dy + 6;
+        labelTopY = math.max(2.0, math.min(pBall.dy, pDorsum.dy) - 22);
+      } else {
+        final double profileT = (1.0 - ((st.normalizedX - 0.10) / 0.78)).clamp(
+          0.0,
+          1.0,
+        );
+        final double halfH = _contourHalfHeight(profileT, maxHalfH);
+        bottomEdgeY = limbMidY + halfH;
+        labelTopY = limbMidY - halfH - 16;
+
+        final Rect ringRect = Rect.fromCenter(
+          center: Offset(drawX, limbMidY),
+          width: math.max(10.0, halfH * 0.25),
+          height: halfH * 2,
+        );
+        canvas.drawArc(ringRect, -math.pi / 2, math.pi, false, ringPaint);
+        canvas.drawArc(
+          ringRect,
+          math.pi / 2,
+          math.pi,
+          false,
+          ringPaint
+            ..color = ringPaint.color.withValues(alpha: isActive ? 0.55 : 0.24),
+        );
+      }
 
       dotPaint.color =
           isActive || isFilled ? accentColor : _DiagramPalette.landmarkDot;
@@ -160,8 +298,12 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
         ),
         maxLines: 1,
         textDirection: TextDirection.ltr,
-      )..layout(maxWidth: 74);
-      tp.paint(canvas, Offset(drawX - tp.width / 2, limbMidY - halfH - 16));
+      )..layout(maxWidth: 78);
+      final double clampedLabelX = (drawX - tp.width / 2).clamp(
+        2.0,
+        math.max(2.0, w - tp.width - 2.0),
+      );
+      tp.paint(canvas, Offset(clampedLabelX, labelTopY));
     }
   }
 
@@ -288,13 +430,102 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
     return path;
   }
 
+  /// Seamless L-shaped lateral leg + 90° plantigrade foot silhouette for AFO,
+  /// KAFO, HKAFO, and Caliper orthotics (no rectangular box chopping the foot!).
+  Path _buildIntactLegAndFootSilhouette(
+    double w,
+    double midY,
+    double maxHalfH,
+    double ankleX,
+    double footReach,
+    double footDepth,
+  ) {
+    final Path path = Path();
+    const int legSamples = 28;
+    final double proxX = w * 0.92;
+    final double legSpan = math.max(12.0, proxX - ankleX);
+
+    // 1. Anterior leg border from proximal (right) down to anterior ankle crease
+    for (int i = 0; i <= legSamples; i++) {
+      final double u = i / legSamples; // 0 = proximal, 1 = ankle
+      final double x = proxX - (u * legSpan);
+      final double t = u * 0.78;
+      final double y = midY - _contourHalfHeight(t, maxHalfH);
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+
+    final double ankleHalfH = _contourHalfHeight(0.78, maxHalfH);
+
+    // 2. Anterior ankle crease -> smooth dorsal instep -> dorsal forefoot -> toes
+    path.cubicTo(
+      ankleX - footDepth * 0.14,
+      midY - ankleHalfH * 1.04,
+      ankleX - footDepth * 0.28,
+      midY - footReach * 0.48,
+      ankleX - footDepth * 0.58,
+      midY - footReach * 0.82,
+    );
+    // Rounded dorsal hallux & toe tips (90° plantigrade upright foot!)
+    path.cubicTo(
+      ankleX - footDepth * 0.78,
+      midY - footReach * 1.04,
+      ankleX - footDepth * 1.02,
+      midY - footReach * 1.12,
+      ankleX - footDepth * 1.12,
+      midY - footReach * 0.96,
+    );
+    // Plantar toe pad -> forefoot MTH ball -> smooth medial longitudinal arch
+    path.cubicTo(
+      ankleX - footDepth * 1.20,
+      midY - footReach * 0.78,
+      ankleX - footDepth * 1.06,
+      midY - footReach * 0.52,
+      ankleX - footDepth * 0.96,
+      midY - footReach * 0.24,
+    );
+    path.cubicTo(
+      ankleX - footDepth * 0.88,
+      midY + ankleHalfH * 0.18,
+      ankleX - footDepth * 1.02,
+      midY + ankleHalfH * 0.84,
+      ankleX - footDepth * 0.84,
+      midY + ankleHalfH * 1.32,
+    );
+    // Rounded posterior calcaneal heel pad -> Achilles tendon concavity
+    path.cubicTo(
+      ankleX - footDepth * 0.62,
+      midY + ankleHalfH * 1.64,
+      ankleX - footDepth * 0.16,
+      midY + ankleHalfH * 1.36,
+      ankleX,
+      midY + ankleHalfH,
+    );
+
+    // 3. Posterior calf/thigh border back to proximal right edge
+    for (int i = legSamples - 1; i >= 0; i--) {
+      final double u = i / legSamples;
+      final double x = proxX - (u * legSpan);
+      final double t = u * 0.78;
+      final double y = midY + _contourHalfHeight(t, maxHalfH);
+      path.lineTo(x, y);
+    }
+    path.close();
+    return path;
+  }
+
   void _paintWireframeMesh(
     Canvas canvas,
     double w,
     double midY,
     double maxHalfH,
-    Path silhouette,
-  ) {
+    Path silhouette, {
+    bool hasFoot = false,
+    double ankleX = 0,
+  }) {
     final Paint meshPaint =
         Paint()
           ..color = (isDark
@@ -305,13 +536,17 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
           ..style = PaintingStyle.stroke;
 
     const List<double> fracLevels = <double>[-0.82, -0.45, 0.0, 0.45, 0.82];
+    final double proxX = hasFoot ? w * 0.92 : w * 0.91;
+    final double meshSpan = hasFoot ? math.max(12.0, proxX - ankleX) : w * 0.83;
+    final double tScale = hasFoot ? 0.78 : 1.0;
+
     for (final double f in fracLevels) {
       final Path rib = Path();
       const int steps = 28;
       for (int i = 0; i <= steps; i++) {
-        final double t = i / steps;
-        final double x = w * (0.91 - (t * 0.83));
-        final double y = midY + (_contourHalfHeight(t, maxHalfH) * f);
+        final double u = i / steps;
+        final double x = proxX - (u * meshSpan);
+        final double y = midY + (_contourHalfHeight(u * tScale, maxHalfH) * f);
         if (i == 0) {
           rib.moveTo(x, y);
         } else {
@@ -321,11 +556,11 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
       canvas.drawPath(rib, meshPaint);
     }
 
-    const int ringCount = 14;
+    final int ringCount = hasFoot ? 10 : 14;
     for (int i = 0; i <= ringCount; i++) {
-      final double t = i / ringCount;
-      final double x = w * (0.91 - (t * 0.83));
-      final double hh = _contourHalfHeight(t, maxHalfH);
+      final double u = i / ringCount;
+      final double x = proxX - (u * meshSpan);
+      final double hh = _contourHalfHeight(u * tScale, maxHalfH);
       final Rect oval = Rect.fromCenter(
         center: Offset(x, midY),
         width: math.max(8.0, hh * 0.22),
@@ -338,8 +573,8 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
       silhouette,
       Paint()
         ..color = (isDark ? const Color(0xFFCBD5E1) : _DiagramPalette.meshLine)
-            .withValues(alpha: 0.50)
-        ..strokeWidth = 1.2
+            .withValues(alpha: 0.56)
+        ..strokeWidth = 1.3
         ..style = PaintingStyle.stroke,
     );
   }
@@ -348,8 +583,11 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
     Canvas canvas,
     double w,
     double midY,
-    double maxHalfH,
-  ) {
+    double maxHalfH, {
+    double ankleX = 0,
+    double footReach = 0,
+    double footDepth = 0,
+  }) {
     final Paint dotPaint = Paint()..color = _DiagramPalette.landmarkDot;
 
     switch (family) {
@@ -491,8 +729,8 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
       case DiagramFamily.afoOrthotic:
         AnatomicalBonePaths.drawHorizontalTibia(
           canvas,
-          proximalX: w * 0.89,
-          distalX: w * 0.23,
+          proximalX: w * 0.90,
+          distalX: ankleX + footDepth * 0.08,
           midY: midY + maxHalfH * 0.04,
           maxHalfH: maxHalfH,
           isDark: isDark,
@@ -500,27 +738,27 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
         );
         AnatomicalBonePaths.drawHorizontalFibula(
           canvas,
-          proximalX: w * 0.82,
-          distalX: w * 0.24,
-          y: midY - maxHalfH * 0.26,
+          proximalX: w * 0.84,
+          distalX: ankleX + footDepth * 0.06,
+          y: midY - maxHalfH * 0.24,
           maxHalfH: maxHalfH,
           isDark: isDark,
         );
         AnatomicalBonePaths.drawHorizontalIntactFoot(
           canvas,
-          ankleX: w * 0.21,
+          ankleX: ankleX,
           ankleY: midY + maxHalfH * 0.02,
-          footLength: w * 0.15,
-          footHeight: maxHalfH * 0.72,
+          footLength: footReach,
+          footHeight: maxHalfH * 0.86,
           isDark: isDark,
         );
         canvas.drawCircle(
-          Offset(w * 0.79, midY - maxHalfH * 0.34),
+          Offset(w * 0.82, midY - maxHalfH * 0.30),
           3.4,
           dotPaint,
         );
         canvas.drawCircle(
-          Offset(w * 0.24, midY - maxHalfH * 0.24),
+          Offset(ankleX + footDepth * 0.06, midY - maxHalfH * 0.20),
           3.4,
           dotPaint,
         );
@@ -584,27 +822,27 @@ class AnatomicalCircumferentialPainter extends CustomPainter {
         );
         AnatomicalBonePaths.drawHorizontalTibia(
           canvas,
-          proximalX: w * 0.48,
-          distalX: w * 0.21,
+          proximalX: w * 0.49,
+          distalX: ankleX + footDepth * 0.08,
           midY: midY + maxHalfH * 0.02,
-          maxHalfH: maxHalfH * 0.84,
+          maxHalfH: maxHalfH * 0.86,
           isDark: isDark,
           truncated: false,
         );
         AnatomicalBonePaths.drawHorizontalFibula(
           canvas,
-          proximalX: w * 0.45,
-          distalX: w * 0.21,
+          proximalX: w * 0.46,
+          distalX: ankleX + footDepth * 0.06,
           y: midY - maxHalfH * 0.22,
           maxHalfH: maxHalfH * 0.80,
           isDark: isDark,
         );
         AnatomicalBonePaths.drawHorizontalIntactFoot(
           canvas,
-          ankleX: w * 0.19,
+          ankleX: ankleX,
           ankleY: midY + maxHalfH * 0.02,
-          footLength: w * 0.13,
-          footHeight: maxHalfH * 0.68,
+          footLength: footReach,
+          footHeight: maxHalfH * 0.82,
           isDark: isDark,
         );
         canvas.drawCircle(
